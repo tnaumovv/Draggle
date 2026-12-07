@@ -55,6 +55,8 @@ struct DraggleTokens: Decodable {
         let statusHeight: CGFloat
         let focusWidth: CGFloat
         let focusOffset: CGFloat
+        let screenGap: CGFloat
+        let statusIcon: CGFloat
     }
 
     private let color: [String: String]

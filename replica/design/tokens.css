@@ -67,6 +67,8 @@
   --dg-layout-statusHeight: 32px;
   --dg-layout-focusWidth: 2px;
   --dg-layout-focusOffset: 2px;
+  --dg-layout-screenGap: 8px;
+  --dg-layout-statusIcon: 16px;
 }
 
 [data-draggle-theme="light"] {

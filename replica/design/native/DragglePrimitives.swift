@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct DraggleTrack {
+struct DraggleTrack: Equatable, Sendable {
     let title: String
     let artist: String?
     let isPlaying: Bool
@@ -158,6 +158,7 @@ enum DraggleRecovery: CaseIterable {
 struct DraggleRecoveryPanel: View {
     let style: DraggleStyle
     let state: DraggleRecovery
+    var powerConnected = false
     let recover: () -> Void
     let close: () -> Void
 
@@ -183,6 +184,9 @@ struct DraggleRecoveryPanel: View {
             }
             if let action = copy.action {
                 DraggleAction(style: style, label: action, glyph: nil, role: .primary, action: recover)
+            }
+            if powerConnected {
+                DragglePowerStatus(style: style, inline: true)
             }
         }
         .padding(style.space(.lg))
