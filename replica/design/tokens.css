@@ -1,0 +1,135 @@
+/* Generated from tokens.json by export.py. */
+
+:root {
+  --dg-color-bg: #EAF0F5;
+  --dg-color-surface: #F9FBFD;
+  --dg-color-surface-subtle: #E8EFF6;
+  --dg-color-surface-hover: #E2EBF4;
+  --dg-color-surface-pressed: #D8E5F0;
+  --dg-color-border: #CAD6E2;
+  --dg-color-border-input: #60768B;
+  --dg-color-text: #172A3B;
+  --dg-color-text-muted: #4B6074;
+  --dg-color-accent: #304E69;
+  --dg-color-accent-hover: #2A455E;
+  --dg-color-accent-pressed: #20384D;
+  --dg-color-on-accent: #F7FBFF;
+  --dg-color-success: #23644F;
+  --dg-color-success-bg: #E0F0E9;
+  --dg-color-danger: #9C3844;
+  --dg-color-warning: #79551C;
+  --dg-color-focus: #355D86;
+  --dg-font-sans: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --dg-font-mono: ui-monospace, Menlo, monospace;
+  --dg-type-xs: 11px;
+  --dg-line-xs: 14px;
+  --dg-weight-xs: 500;
+  --dg-type-sm: 13px;
+  --dg-line-sm: 18px;
+  --dg-weight-sm: 500;
+  --dg-type-base: 15px;
+  --dg-line-base: 20px;
+  --dg-weight-base: 600;
+  --dg-type-lg: 18px;
+  --dg-line-lg: 24px;
+  --dg-weight-lg: 600;
+  --dg-type-xl: 24px;
+  --dg-line-xl: 32px;
+  --dg-weight-xl: 700;
+  --dg-type-display: 36px;
+  --dg-line-display: 44px;
+  --dg-weight-display: 700;
+  --dg-space-0: 0px;
+  --dg-space-4: 4px;
+  --dg-space-8: 8px;
+  --dg-space-12: 12px;
+  --dg-space-16: 16px;
+  --dg-space-24: 24px;
+  --dg-space-32: 32px;
+  --dg-space-48: 48px;
+  --dg-space-64: 64px;
+  --dg-radius-sm: 8px;
+  --dg-radius-md: 12px;
+  --dg-radius-lg: 18px;
+  --dg-radius-pill: 999px;
+  --dg-shadow-card: 0px 3px 8px rgba(19, 36, 56, 0.1);
+  --dg-shadow-pop: 0px 6px 16px rgba(16, 29, 43, 0.16);
+  --dg-motion-fast: 120ms;
+  --dg-motion-base: 180ms;
+  --dg-motion-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --dg-layout-compactWidth: 264px;
+  --dg-layout-expandedWidth: 336px;
+  --dg-layout-minimumWidth: 248px;
+  --dg-layout-compactHeight: 44px;
+  --dg-layout-control: 36px;
+  --dg-layout-mark: 48px;
+  --dg-layout-tile: 28px;
+  --dg-layout-statusHeight: 32px;
+  --dg-layout-focusWidth: 2px;
+  --dg-layout-focusOffset: 2px;
+}
+
+[data-draggle-theme="light"] {
+  --dg-color-bg: #EAF0F5;
+  --dg-color-surface: #F9FBFD;
+  --dg-color-surface-subtle: #E8EFF6;
+  --dg-color-surface-hover: #E2EBF4;
+  --dg-color-surface-pressed: #D8E5F0;
+  --dg-color-border: #CAD6E2;
+  --dg-color-border-input: #60768B;
+  --dg-color-text: #172A3B;
+  --dg-color-text-muted: #4B6074;
+  --dg-color-accent: #304E69;
+  --dg-color-accent-hover: #2A455E;
+  --dg-color-accent-pressed: #20384D;
+  --dg-color-on-accent: #F7FBFF;
+  --dg-color-success: #23644F;
+  --dg-color-success-bg: #E0F0E9;
+  --dg-color-danger: #9C3844;
+  --dg-color-warning: #79551C;
+  --dg-color-focus: #355D86;
+}
+
+[data-draggle-theme="dark"] {
+  --dg-color-bg: #141D27;
+  --dg-color-surface: #1C2734;
+  --dg-color-surface-subtle: #28384A;
+  --dg-color-surface-hover: #2C3E51;
+  --dg-color-surface-pressed: #364D62;
+  --dg-color-border: #3A4C60;
+  --dg-color-border-input: #95A9BE;
+  --dg-color-text: #F2F7FC;
+  --dg-color-text-muted: #BDCDDC;
+  --dg-color-accent: #B9D2EB;
+  --dg-color-accent-hover: #D2E5F6;
+  --dg-color-accent-pressed: #A7C1DB;
+  --dg-color-on-accent: #172A3C;
+  --dg-color-success: #A8DFC6;
+  --dg-color-success-bg: #223E37;
+  --dg-color-danger: #FFADB2;
+  --dg-color-warning: #EDD2A1;
+  --dg-color-focus: #A5D0FA;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-draggle-theme]) {
+    --dg-color-bg: #141D27;
+    --dg-color-surface: #1C2734;
+    --dg-color-surface-subtle: #28384A;
+    --dg-color-surface-hover: #2C3E51;
+    --dg-color-surface-pressed: #364D62;
+    --dg-color-border: #3A4C60;
+    --dg-color-border-input: #95A9BE;
+    --dg-color-text: #F2F7FC;
+    --dg-color-text-muted: #BDCDDC;
+    --dg-color-accent: #B9D2EB;
+    --dg-color-accent-hover: #D2E5F6;
+    --dg-color-accent-pressed: #A7C1DB;
+    --dg-color-on-accent: #172A3C;
+    --dg-color-success: #A8DFC6;
+    --dg-color-success-bg: #223E37;
+    --dg-color-danger: #FFADB2;
+    --dg-color-warning: #EDD2A1;
+    --dg-color-focus: #A5D0FA;
+  }
+}
