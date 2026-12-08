@@ -119,7 +119,9 @@ private func rgbColor(_ rgb: Int) -> Color {
 private struct ArtworkPlayerView: View {
     @ObservedObject private var music = MusicManager.shared
     @ObservedObject private var palette = CoverPalette.shared
-    @State private var inspector = true
+    @State private var inspector = false
+    @State private var expandedArt = true
+    @Environment(\.accessibilityReduceMotion) private var reduceArtMotion
     @State private var popover = false
     @AppStorage("lightAutoColor") private var automatic = true
     @AppStorage("lightPrimaryRGB") private var primary = 0x86D5CA
@@ -138,11 +140,37 @@ private struct ArtworkPlayerView: View {
                         .popover(isPresented: $popover) { LightingSettings().frame(width: 300) }
                     }
                     Spacer(minLength: 0)
-                    Image(nsImage: music.albumArt)
-                        .resizable().scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .shadow(color: .black.opacity(0.55), radius: 16, y: 7)
-                        .accessibilityHidden(true)
+                    Button {
+                        withAnimation(reduceArtMotion ? nil : .easeInOut(duration: 0.4)) { expandedArt.toggle() }
+                    } label: {
+                        GeometryReader { area in
+                            let side = min(area.size.width, area.size.height) * (expandedArt ? 1 : 0.63)
+                            ZStack {
+                                if expandedArt {
+                                    ForEach([-1.0, 1.0], id: \.self) { direction in
+                                        Image(nsImage: music.albumArt).resizable().scaledToFill()
+                                            .frame(width: side, height: side).clipped()
+                                            .scaleEffect(x: -1, y: 1)
+                                            .blur(radius: max(14, side * 0.075))
+                                            .mask(LinearGradient(stops: [
+                                                .init(color: .clear, location: 0),
+                                                .init(color: .white, location: 0.28),
+                                                .init(color: .white, location: 0.72),
+                                                .init(color: .clear, location: 1)
+                                            ], startPoint: .top, endPoint: .bottom))
+                                            .opacity(0.57)
+                                            .offset(x: direction * (area.size.width / 2 + side * 0.32))
+                                    }
+                                }
+                                Image(nsImage: music.albumArt).resizable().scaledToFit()
+                                    .frame(width: side, height: side)
+                                    .clipShape(RoundedRectangle(cornerRadius: expandedArt ? 4 : 16))
+                            }.frame(width: area.size.width, height: area.size.height).clipped()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, -24)
+                    .accessibilityLabel(expandedArt ? "Уменьшить обложку" : "Развернуть обложку")
                     Text(music.songTitle).font(.system(size: 24, weight: .bold))
                         .lineLimit(1).help(music.songTitle)
                     Text(music.artistName).foregroundStyle(.secondary).lineLimit(1)
@@ -267,22 +295,31 @@ private struct DisplayLighting: View {
             let bass = min(1, 2 * Double(AudioTap.shared.getSmoothedMagnitudes().prefix(2).max() ?? 0))
             ZStack {
                 if sides {
-                    HStack(spacing: 0) {
-                        LinearGradient(colors: [colors[0], .clear], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: thickness * 6)
-                        Spacer()
-                        LinearGradient(colors: [.clear, colors[1]], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: thickness * 6)
-                    }.opacity(reduceMotion ? 0.25 : bass)
+                    GeometryReader { area in
+                        let reach = min(area.size.width * 0.22, 48 + glow * 1.6 + thickness * 2)
+                        HStack(spacing: 0) {
+                            ForEach(0..<2) { index in
+                                if index == 1 { Spacer(minLength: 0) }
+                                Ellipse().fill(RadialGradient(colors: [colors[index], colors[index].opacity(0.42), .clear],
+                                                            center: .center, startRadius: 0, endRadius: 50))
+                                    .frame(width: 100, height: 100)
+                                    .scaleEffect(x: reach / 50, y: area.size.height / 135)
+                                    .frame(width: 0, height: area.size.height)
+                            }
+                        }.opacity(reduceMotion ? 0.25 : bass)
+                    }
                 }
                 if edge {
-                    let angle = motion == "idle" && !reduceMotion ? frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 8) * 45 : 0
-                    let gradient = AngularGradient(colors: colors + [colors[0]], center: .center, angle: .degrees(angle))
-                    let line = RoundedRectangle(cornerRadius: 16).strokeBorder(gradient, lineWidth: thickness)
-                    ZStack {
-                        if glow > 0 { line.blur(radius: glow / 2) }
-                        line
-                    }.opacity(motion == "music" && !reduceMotion ? 0.18 + bass * 0.82 : 1)
+                    GeometryReader { area in
+                        let seconds = frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12)
+                        let phase = reduceMotion || motion == "static" ? 0 : seconds * .pi / 6
+                        let energy = motion == "music" && !reduceMotion ? bass : 0.72
+                        let band = min(min(area.size.width, area.size.height) / 2,
+                                       thickness * 2 + 20 + glow * 2 + 8 * sqrt(glow))
+                        Rectangle().strokeBorder(.white, lineWidth: band)
+                            .colorEffect(ShaderLibrary.ambientRim(.float2(area.size), .color(colors[0]), .color(colors[1]),
+                                                                .float(phase), .float(thickness), .float(glow), .float(energy)))
+                    }
                 }
             }.opacity(intensity)
         }.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
