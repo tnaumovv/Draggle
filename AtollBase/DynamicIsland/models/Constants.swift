@@ -1148,6 +1148,8 @@ extension Defaults.Keys {
     
         // MARK: Media playback
     static let coloredSpectrogram = Key<Bool>("coloredSpectrogram", default: true)
+    static let lightingMotion = Key<String>("lightingMotion", default: "idle")
+    static let lightingDisplay = Key<String>("lightingDisplay", default: "all")
     static let beatSideLights = Key<Bool>("beatSideLights", default: false)
     static let movingEdgeLight = Key<Bool>("movingEdgeLight", default: false)
     static let enableRealTimeWaveform = Key<Bool>("enableRealTimeWaveform", default: false)

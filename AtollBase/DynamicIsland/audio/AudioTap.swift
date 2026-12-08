@@ -160,6 +160,7 @@ class AudioTap: NSObject {
 
     static var captureRequested: Bool {
         Defaults[.enableRealTimeWaveform] || Defaults[.beatSideLights]
+            || (Defaults[.movingEdgeLight] && Defaults[.lightingMotion] == "music")
     }
 
     func getSmoothedMagnitudes() -> [Float] {

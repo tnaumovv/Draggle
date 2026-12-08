@@ -11,6 +11,10 @@ final class ArtworkPlayer: NSObject {
     private var subscriptions = Set<AnyCancellable>()
 
     func restoreLights() {
+        if UserDefaults.standard.object(forKey: "lightGlow") == nil {
+            let previousWidth = UserDefaults.standard.object(forKey: "lightThickness") as? Double ?? 6
+            UserDefaults.standard.set(previousWidth, forKey: "lightGlow")
+        }
         refreshPanels()
         Defaults.publisher(keys: [Defaults.Keys.beatSideLights, Defaults.Keys.movingEdgeLight], options: [])
             .receive(on: DispatchQueue.main)
@@ -27,13 +31,15 @@ final class ArtworkPlayer: NSObject {
 
     func show() {
         if player == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 650, height: 560),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 610),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
             window.title = "Draggle"
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.backgroundColor = .black
+            window.collectionBehavior.insert(.fullScreenPrimary)
+            window.isMovableByWindowBackground = true
             window.minSize = NSSize(width: 360, height: 380)
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: ArtworkPlayerView())
@@ -43,6 +49,11 @@ final class ArtworkPlayer: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         player?.makeKeyAndOrderFront(nil)
         updateLightingVisibility()
+    }
+
+    func selectDisplay(_ identifier: String) {
+        Defaults[.lightingDisplay] = identifier
+        refreshPanels()
     }
 
     private func refreshPanels() {
@@ -61,7 +72,8 @@ final class ArtworkPlayer: NSObject {
             panels.forEach { $0.orderFrontRegardless() }
             return
         }
-        for screen in NSScreen.screens {
+        let target = Defaults[.lightingDisplay]
+        for screen in NSScreen.screens where target == "all" || screen.displayUUID == target {
             let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
             panel.hidesOnDeactivate = false
@@ -82,99 +94,197 @@ final class ArtworkPlayer: NSObject {
     }
 }
 
+@MainActor
+private final class CoverPalette: ObservableObject {
+    static let shared = CoverPalette()
+    @Published private(set) var colors = [Color.gray, Color.white]
+    private var changes: AnyCancellable?
+    private init() {
+        changes = MusicManager.shared.$albumArt
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] image in
+                image.prominentOpposingColors { first, second in
+                    guard MusicManager.shared.albumArt === image else { return }
+                    self?.colors = [Color(nsColor: first), Color(nsColor: second)]
+                }
+            }
+    }
+}
+
+private func rgbColor(_ rgb: Int) -> Color {
+    Color(.sRGB, red: Double((rgb >> 16) & 255) / 255,
+          green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+}
+
 private struct ArtworkPlayerView: View {
-    @ObservedObject var music = MusicManager.shared
-    @State private var settings = false
+    @ObservedObject private var music = MusicManager.shared
+    @ObservedObject private var palette = CoverPalette.shared
+    @State private var inspector = true
+    @State private var popover = false
+    @AppStorage("lightAutoColor") private var automatic = true
+    @AppStorage("lightPrimaryRGB") private var primary = 0x86D5CA
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(nsImage: music.albumArt)
-                .resizable().scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .padding(.bottom, 8)
-            Text(music.songTitle).font(.title2.bold()).lineLimit(1)
-            Text(music.artistName).foregroundStyle(.secondary).lineLimit(1)
-            HStack(spacing: 22) {
-                control("backward.fill", "Previous track", music.previousTrack)
-                control(music.isPlaying ? "pause.fill" : "play.fill",
-                        music.isPlaying ? "Pause" : "Play", music.togglePlay)
-                control("forward.fill", "Next track", music.nextTrack)
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 760
+            HStack(spacing: 0) {
+                VStack(spacing: 14) {
+                    HStack {
+                        Spacer()
+                        Button {
+                            if wide { inspector.toggle() } else { popover.toggle() }
+                        } label: { Label("Подсветка", systemImage: "slider.horizontal.3") }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .popover(isPresented: $popover) { LightingSettings().frame(width: 300) }
+                    }
+                    Spacer(minLength: 0)
+                    Image(nsImage: music.albumArt)
+                        .resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .shadow(color: .black.opacity(0.55), radius: 16, y: 7)
+                        .accessibilityHidden(true)
+                    Text(music.songTitle).font(.system(size: 24, weight: .bold))
+                        .lineLimit(1).help(music.songTitle)
+                    Text(music.artistName).foregroundStyle(.secondary).lineLimit(1)
+                    HStack(spacing: 12) {
+                        transport("gobackward.15", "Назад на 15 секунд") { music.seek(by: -15) }
+                        transport("backward.fill", "Предыдущий трек", action: music.previousTrack)
+                        transport(music.isPlaying ? "pause.fill" : "play.fill",
+                                  music.isPlaying ? "Пауза" : "Воспроизвести", main: true, action: music.togglePlay)
+                        transport("forward.fill", "Следующий трек", action: music.nextTrack)
+                        transport("goforward.15", "Вперёд на 15 секунд") { music.seek(by: 15) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(RadialGradient(colors: [(automatic ? palette.colors[0] : rgbColor(primary)).opacity(0.34), .black],
+                                           center: .center, startRadius: 12, endRadius: max(260, geometry.size.height * 0.7)))
+                if wide && inspector {
+                    Divider()
+                    ScrollView { LightingSettings() }
+                        .frame(width: 300).background(Color(white: 0.075))
+                }
             }
-            Button { settings.toggle() } label: {
-                Label("Подсветка", systemImage: "lightbulb")
-            }
-            .popover(isPresented: $settings) { LightingSettings() }
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.black)
-        .preferredColorScheme(.dark)
+        }.background(.black).preferredColorScheme(.dark)
     }
 
-    private func control(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+    private func transport(_ symbol: String, _ label: String, main: Bool = false,
+                           action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).frame(width: 32, height: 32)
-        }
-        .buttonBorderShape(.circle)
-        .accessibilityLabel(Text(label))
+            Image(systemName: symbol).font(.system(size: main ? 20 : 16, weight: .semibold))
+                .frame(width: main ? 54 : 38, height: main ? 54 : 38)
+                .foregroundStyle(main ? Color.black : .white)
+                .background(main ? Color.white : .white.opacity(0.10), in: Circle())
+        }.buttonStyle(.plain).accessibilityLabel(label).help(label)
     }
 }
 
 private struct LightingSettings: View {
     @Default(.beatSideLights) var sides
     @Default(.movingEdgeLight) var edge
+    @Default(.lightingMotion) var motion
+    @Default(.lightingDisplay) var display
     @AppStorage("lightIntensity") var intensity = 0.75
     @AppStorage("lightThickness") var thickness = 6.0
+    @AppStorage("lightGlow") var glow = 6.0
+    @AppStorage("lightAutoColor") var automatic = true
+    @AppStorage("lightPrimaryRGB") var primary = 0x86D5CA
+    @AppStorage("lightSecondaryRGB") var secondary = 0xFFAE78
+    @State private var screens = NSScreen.displayPickerItems()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Toggle("Боковая подсветка в такт музыке", isOn: $sides)
-            Toggle("Движение света по контуру", isOn: $edge)
-            Slider(value: $intensity, in: 0...1) { Text("Яркость") }
-            Slider(value: $thickness, in: 1...24) { Text("Ширина") }
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Подсветка").font(.title2.bold())
+            Toggle("Свет по контуру", isOn: $edge)
+            Picker("Движение", selection: $motion) {
+                Text("По ритму").tag("music")
+                Text("Плавно").tag("idle")
+                Text("Покой").tag("static")
+            }.pickerStyle(.segmented).labelsHidden().disabled(!edge)
+            Toggle("Боковые огни в такт", isOn: $sides)
+            Divider()
+            parameter("Линия", $thickness, 1...24, "\(Int(thickness)) пт")
+            parameter("Ореол", $glow, 0...64, "\(Int(glow)) пт")
+            parameter("Яркость", $intensity, 0...1, "\(Int(intensity * 100)) %")
+            Divider()
+            Toggle("Цвета обложки", isOn: $automatic)
+            if !automatic {
+                HStack {
+                    ColorPicker("Первый", selection: binding($primary), supportsOpacity: false)
+                    Spacer()
+                    ColorPicker("Второй", selection: binding($secondary), supportsOpacity: false)
+                }
+            }
+            Picker("Экран", selection: Binding(get: { display }, set: ArtworkPlayer.shared.selectDisplay)) {
+                Text("Все экраны").tag("all")
+                ForEach(screens, id: \.uuid) { Text($0.label).tag($0.uuid) }
+                if display != "all" && !screens.contains(where: { $0.uuid == display }) {
+                    Text("Экран отключён").tag(display)
+                }
+            }
         }
-        .toggleStyle(.switch)
+        .toggleStyle(.switch).padding(20)
         .onChange(of: sides) { _, _ in ArtworkPlayer.shared.updateLightingVisibility() }
         .onChange(of: edge) { _, _ in ArtworkPlayer.shared.updateLightingVisibility() }
-        .padding(20).frame(width: 330)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            screens = NSScreen.displayPickerItems()
+        }
+    }
+
+    private func binding(_ rgb: Binding<Int>) -> Binding<Color> {
+        Binding(get: { rgbColor(rgb.wrappedValue) }, set: { value in
+            guard let c = NSColor(value).usingColorSpace(.sRGB) else { return }
+            func byte(_ v: CGFloat) -> Int { Int((min(1, max(0, v)) * 255).rounded()) }
+            rgb.wrappedValue = (byte(c.redComponent) << 16) | (byte(c.greenComponent) << 8) | byte(c.blueComponent)
+        })
+    }
+
+    private func parameter(_ name: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
+                           _ readout: String) -> some View {
+        VStack(spacing: 4) {
+            HStack { Text(name); Spacer(); Text(readout).foregroundStyle(.secondary).monospacedDigit() }
+            Slider(value: value, in: range) { Text(name) }.labelsHidden().accessibilityValue(readout)
+        }
     }
 }
 
 private struct DisplayLighting: View {
-    @ObservedObject var music = MusicManager.shared
+    @ObservedObject private var palette = CoverPalette.shared
     @Default(.beatSideLights) var sides
     @Default(.movingEdgeLight) var edge
+    @Default(.lightingMotion) var motion
     @AppStorage("lightIntensity") var intensity = 0.75
     @AppStorage("lightThickness") var thickness = 6.0
-    @State private var tint = Color.white
+    @AppStorage("lightGlow") var glow = 6.0
+    @AppStorage("lightAutoColor") var automatic = true
+    @AppStorage("lightPrimaryRGB") var primary = 0x86D5CA
+    @AppStorage("lightSecondaryRGB") var secondary = 0xFFAE78
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !edge && !sides)) { frame in
+        let colors = automatic ? palette.colors : [rgbColor(primary), rgbColor(secondary)]
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || (!sides && (!edge || motion == "static")))) { frame in
+            let bass = min(1, 2 * Double(AudioTap.shared.getSmoothedMagnitudes().prefix(2).max() ?? 0))
             ZStack {
                 if sides {
-                    let bass = Double(AudioTap.shared.getSmoothedMagnitudes().prefix(2).max() ?? 0)
                     HStack(spacing: 0) {
-                        LinearGradient(colors: [tint, .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [colors[0], .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: thickness * 6)
                         Spacer()
-                        LinearGradient(colors: [.clear, tint], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [.clear, colors[1]], startPoint: .leading, endPoint: .trailing)
                             .frame(width: thickness * 6)
-                    }
-                    .opacity(min(1, bass * 2))
+                    }.opacity(reduceMotion ? 0.25 : bass)
                 }
                 if edge {
-                    let angle = frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 8) * 45
-                    let gradient = AngularGradient(colors: [tint, tint.opacity(0.12), tint.opacity(0.35), tint],
-                                                   center: .center, angle: .degrees(angle))
-                    RoundedRectangle(cornerRadius: 16)
-                        .strokeBorder(gradient, lineWidth: thickness)
-                        .shadow(color: tint.opacity(0.7), radius: thickness)
+                    let angle = motion == "idle" && !reduceMotion ? frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 8) * 45 : 0
+                    let gradient = AngularGradient(colors: colors + [colors[0]], center: .center, angle: .degrees(angle))
+                    let line = RoundedRectangle(cornerRadius: 16).strokeBorder(gradient, lineWidth: thickness)
+                    ZStack {
+                        if glow > 0 { line.blur(radius: glow / 2) }
+                        line
+                    }.opacity(motion == "music" && !reduceMotion ? 0.18 + bass * 0.82 : 1)
                 }
-            }
-            .opacity(intensity)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
-        .onReceive(music.$albumArt) { tint = Color(nsColor: $0.quickAverageColor()) }
+            }.opacity(intensity)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
     }
 }

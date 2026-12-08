@@ -825,9 +825,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         
         ArtworkPlayer.shared.restoreLights()
-        Defaults.publisher(.enableRealTimeWaveform)
-            .combineLatest(Defaults.publisher(.beatSideLights))
-            .map { $0.newValue || $1.newValue }
+        Defaults.publisher(keys: [Defaults.Keys.enableRealTimeWaveform, Defaults.Keys.beatSideLights,
+                                  Defaults.Keys.movingEdgeLight, Defaults.Keys.lightingMotion])
+            .map { AudioTap.captureRequested }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] requested in
