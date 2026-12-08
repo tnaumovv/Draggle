@@ -76,6 +76,7 @@ extension SneakContentType {
 }
 
 struct sneakPeek {
+    var airPodsConnection: BluetoothAudioDevice?
     var show: Bool = false
     var type: SneakContentType = .music
     var value: CGFloat = 0
@@ -175,6 +176,41 @@ class DynamicIslandViewCoordinator: ObservableObject {
             notes: Defaults[.enableNotes] || (ClipboardProviderManager.usesBuiltInClipboard && Defaults[.clipboardDisplayMode] == .separateTab),
             terminal: Defaults[.enableTerminalFeature]
         ).available
+    }
+
+    var orderedTabs: [TabModel] {
+        var tabs: [TabModel] = availableStandardTabs.compactMap { destination in
+            switch destination {
+            case .home: return TabModel(label: String(localized: "Home"), icon: "house.fill", view: .home)
+            case .shelf: return TabModel(label: String(localized: "Shelf"), icon: "tray.fill", view: .shelf)
+            case .timer: return TabModel(label: String(localized: "Timer"), icon: "timer", view: .timer)
+            case .stats: return TabModel(label: String(localized: "Stats"), icon: "chart.xyaxis.line", view: .stats)
+            case .llmUsage: return TabModel(label: String(localized: "Usage"), icon: "chart.bar.doc.horizontal", view: .llmUsage)
+            case .notes:
+                let hasNotes = Defaults[.enableNotes]
+                return TabModel(label: hasNotes ? String(localized: "Notes") : String(localized: "Clipboard"),
+                                icon: hasNotes ? "note.text" : "doc.on.clipboard", view: .notes)
+            case .terminal: return TabModel(label: String(localized: "Terminal"), icon: "apple.terminal", view: .terminal)
+            case .automatic, .lastUsed: return nil
+            }
+        }
+        if extensionTabsAllowed {
+            for payload in extensionNotchExperienceManager.activeExperiences {
+                guard let tab = payload.descriptor.tab else { continue }
+                tabs.append(TabModel(label: tab.title, icon: tab.iconSymbolName ?? "puzzlepiece.extension",
+                                     view: .extensionExperience, experienceID: payload.descriptor.id,
+                                     accentColor: payload.descriptor.accentColor.swiftUIColor))
+            }
+        }
+        let byID = Dictionary(tabs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return NotchTabOrder.visible(tabs.map(\.id), saved: Defaults[.notchTabOrder]).compactMap { byID[$0] }
+    }
+
+    func moveTab(_ id: String, by step: Int) {
+        let ids = orderedTabs.map(\.id)
+        guard let index = ids.firstIndex(of: id), ids.indices.contains(index + step) else { return }
+        Defaults[.notchTabOrder] = NotchTabOrder.swapping(id, with: ids[index + step],
+                                                        available: ids, saved: Defaults[.notchTabOrder])
     }
 
     func selectOpenDestination() {
@@ -304,6 +340,7 @@ class DynamicIslandViewCoordinator: ObservableObject {
             Defaults.publisher(.enableTimerFeature).map { _ in () }.eraseToAnyPublisher(),
             Defaults.publisher(.timerDisplayMode).map { _ in () }.eraseToAnyPublisher(),
             Defaults.publisher(.enableStatsFeature).map { _ in () }.eraseToAnyPublisher(),
+            Defaults.publisher(.enableLLMUsageFeature).map { _ in () }.eraseToAnyPublisher(),
             Defaults.publisher(.enableNotes).map { _ in () }.eraseToAnyPublisher(),
             Defaults.publisher(.enableClipboardManager).map { _ in () }.eraseToAnyPublisher(),
             Defaults.publisher(.clipboardDisplayMode).map { _ in () }.eraseToAnyPublisher(),
@@ -312,10 +349,16 @@ class DynamicIslandViewCoordinator: ObservableObject {
             Defaults.publisher(.enableMinimalisticUI).map { _ in () }.eraseToAnyPublisher()
         )
         .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
-        .sink { _ in
+        .sink { [weak self] _ in
+            self?.objectWillChange.send()
             enforceMinimumNotchWidth()
         }
         .store(in: &cancellables)
+
+        Defaults.publisher(.notchTabOrder, options: [])
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
 
         // Enforce minimum width on launch for existing configurations
         enforceMinimumNotchWidth()
@@ -360,6 +403,7 @@ class DynamicIslandViewCoordinator: ObservableObject {
     }
 
     private func handleExtensionExperienceSnapshot(_ experiences: [ExtensionNotchExperiencePayload]) {
+        objectWillChange.send()
         guard extensionTabsAllowed else {
             selectedExtensionExperienceID = nil
             resetExtensionViewIfNeeded()
@@ -408,7 +452,8 @@ class DynamicIslandViewCoordinator: ObservableObject {
         subtitle: String = "",
         accentColor: Color? = nil,
         styleOverride: SneakPeekStyle? = nil,
-        onScreen targetScreen: NSScreen? = nil
+        onScreen targetScreen: NSScreen? = nil,
+        airPodsConnection: BluetoothAudioDevice? = nil
     ) {
         let resolvedDuration: TimeInterval
         switch type {
@@ -445,6 +490,7 @@ class DynamicIslandViewCoordinator: ObservableObject {
             let current = self.sneakPeek
             if status && current.show
                 && current.type == type
+                && current.airPodsConnection?.id == airPodsConnection?.id
                 && current.icon == icon
                 && abs(current.value - value) < 0.01
                 && current.title == title
@@ -460,6 +506,7 @@ class DynamicIslandViewCoordinator: ObservableObject {
             // fires once, not once per field — the per-field writes raced the hide
             // Task and could wedge `show == true` with no pending hide.
             var updated = self.sneakPeek
+            updated.airPodsConnection = airPodsConnection
             updated.show = status
             updated.type = type
             updated.value = value

@@ -31,12 +31,13 @@ private final class LoopingPlayerController {
     let player: AVQueuePlayer
     private var looper: AVPlayerLooper?
 
-    init(url: URL) {
+    init(url: URL, rate: Float) {
         let item = AVPlayerItem(url: url)
         self.player = AVQueuePlayer()
         self.player.isMuted = true
         self.player.actionAtItemEnd = .none
         self.looper = AVPlayerLooper(player: self.player, templateItem: item)
+        self.player.defaultRate = rate
         self.player.play()
     }
 
@@ -46,9 +47,10 @@ private final class LoopingPlayerController {
     }
 }
 
-private struct LoopingVideoIcon: NSViewRepresentable {
+struct LoopingVideoIcon: NSViewRepresentable {
     let url: URL
     let size: CGSize
+    var rate: Float = 1
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView(frame: NSRect(origin: .zero, size: size))
@@ -57,10 +59,11 @@ private struct LoopingVideoIcon: NSViewRepresentable {
         let layer = AVPlayerLayer()
         layer.videoGravity = .resizeAspect
         layer.frame = view.bounds
+        layer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
 
         view.layer?.addSublayer(layer)
 
-        context.coordinator.attach(layer: layer, url: url)
+        context.coordinator.attach(layer: layer, url: url, rate: rate)
         return view
     }
 
@@ -73,8 +76,8 @@ private struct LoopingVideoIcon: NSViewRepresentable {
     final class Coordinator {
         private var controller: LoopingPlayerController?
 
-        func attach(layer: AVPlayerLayer, url: URL) {
-            controller = LoopingPlayerController(url: url)
+        func attach(layer: AVPlayerLayer, url: URL, rate: Float) {
+            controller = LoopingPlayerController(url: url, rate: rate)
             layer.player = controller?.player
         }
     }

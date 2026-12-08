@@ -40,6 +40,7 @@ class BluetoothAudioManager: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private let coordinator = DynamicIslandViewCoordinator.shared
     private var pollingTimer: Timer?
+    private var connectionNotification: IOBluetoothUserNotification?
     private let bluetoothPreferencesSuite = "/Library/Preferences/com.apple.Bluetooth"
     private lazy var batteryReader = BluetoothLEBatteryReader()
     private var isLiveBatteryRefreshInFlight = false
@@ -131,12 +132,13 @@ class BluetoothAudioManager: ObservableObject {
     private var monitoringEnabled = false
 
     private init() {
-        monitoringPreference = Publishers.CombineLatest3(
+        monitoringPreference = Publishers.CombineLatest4(
+            Defaults.publisher(.showAirPodsConnections).map(\.newValue),
             Defaults.publisher(.showBluetoothDeviceConnections).map(\.newValue),
             Defaults.publisher(.showAirPodsListeningModeChanges).map(\.newValue),
             Defaults.publisher(.lockScreenBatteryShowsBluetooth).map(\.newValue)
         )
-        .map { $0 || $1 || $2 }
+        .map { $0 || $1 || $2 || $3 }
         .removeDuplicates()
         .receive(on: DispatchQueue.main)
         .sink { [weak self] enabled in self?.setMonitoring(enabled) }
@@ -153,6 +155,7 @@ class BluetoothAudioManager: ObservableObject {
             checkInitialDevices()
         } else {
             cleanup()
+            dismissAirPodsHUD(for: connectedDevices)
             connectedDevices.removeAll()
             lastConnectedDevice = nil
             isBluetoothAudioConnected = false
@@ -169,6 +172,10 @@ class BluetoothAudioManager: ObservableObject {
     private func setupBluetoothObservers() {
         print("🎧 [BluetoothAudioManager] Setting up Bluetooth observers...")
         
+        connectionNotification = IOBluetoothDevice.register(
+            forConnectNotifications: self, selector: #selector(bluetoothDeviceDidConnect(_:device:))
+        )
+
         // Use DistributedNotificationCenter for IOBluetooth notifications
         let dnc = DistributedNotificationCenter.default()
         
@@ -322,7 +329,9 @@ class BluetoothAudioManager: ObservableObject {
             // Bluetooth is off - clear connected devices if any
             if !connectedDevices.isEmpty {
                 print("🎧 [BluetoothAudioManager] ⚠️ Bluetooth powered off - clearing connected devices")
+                dismissAirPodsHUD(for: connectedDevices)
                 connectedDevices.removeAll()
+                lastConnectedDevice = nil
                 isBluetoothAudioConnected = false
             }
             return
@@ -393,6 +402,13 @@ class BluetoothAudioManager: ObservableObject {
     
     // MARK: - Device Event Handlers
     
+    @objc private func bluetoothDeviceDidConnect(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.monitoringEnabled else { return }
+            self.checkForNewlyConnectedDevices()
+        }
+    }
+
     /// Handles Bluetooth device connection notification from DistributedNotificationCenter
     @objc private func handleDeviceConnectedNotification(_ notification: Notification) {
         print("🎧 [BluetoothAudioManager] 📡 Device connection notification received")
@@ -478,6 +494,7 @@ class BluetoothAudioManager: ObservableObject {
             if !connectedDevices.contains(where: { $0.address == address }) {
                 print("🎧 [BluetoothAudioManager] 🎉 New audio device connected: \(device.name ?? "Unknown")")
                 
+                invalidateProfilerSnapshot()
                 guard let audioDevice = createBluetoothAudioDevice(from: device) else {
                     continue
                 }
@@ -518,6 +535,7 @@ class BluetoothAudioManager: ObservableObject {
         }
         
         if !removedDevices.isEmpty {
+            dismissAirPodsHUD(for: removedDevices)
             print("🎧 [BluetoothAudioManager] 👋 Audio device(s) disconnected")
             removedDevices.forEach { cancelHUDBatteryWait(for: $0) }
         }
@@ -763,10 +781,8 @@ class BluetoothAudioManager: ObservableObject {
 
     /// Attempts to find VendorID/ProductID for a device using Bluetooth caches.
     private func vendorProductIDs(for device: IOBluetoothDevice) -> (vendor: UInt16, product: UInt16)? {
-        guard let preferences = UserDefaults(suiteName: bluetoothPreferencesSuite),
-              let deviceCache = preferences.object(forKey: "DeviceCache") as? [String: Any] else {
-            return nil
-        }
+        let preferences = UserDefaults(suiteName: bluetoothPreferencesSuite)
+        let deviceCache = preferences?.object(forKey: "DeviceCache") as? [String: Any] ?? [:]
 
         let target = normalizeBluetoothIdentifier(device.addressString ?? "")
         guard !target.isEmpty else { return nil }
@@ -806,7 +822,7 @@ class BluetoothAudioManager: ObservableObject {
             }
         }
 
-        if let coreCache = preferences.object(forKey: "CoreBluetoothCache") as? [String: [String: Any]] {
+        if let coreCache = preferences?.object(forKey: "CoreBluetoothCache") as? [String: [String: Any]] {
             for payload in coreCache.values {
                 if let addressValue = payload["DeviceAddress"]
                     ?? payload["Address"]
@@ -1086,7 +1102,8 @@ class BluetoothAudioManager: ObservableObject {
         guard let level else { return }
         DispatchQueue.main.async {
             guard self.coordinator.sneakPeek.show,
-                  self.coordinator.sneakPeek.type == .bluetoothAudio else { return }
+                  self.coordinator.sneakPeek.type == .bluetoothAudio,
+                  self.coordinator.sneakPeek.airPodsConnection == nil else { return }
             self.coordinator.sneakPeek.value = CGFloat(level) / 100.0
         }
     }
@@ -1587,6 +1604,16 @@ class BluetoothAudioManager: ObservableObject {
         return Array(identifiers)
     }
 
+    func airPodsBatteryLevels(for address: String, refresh: Bool) async -> AirPodsBatteryLevels {
+        await withCheckedContinuation { continuation in
+            batteryFetchQueue.async {
+                if refresh { self.invalidateProfilerSnapshot() }
+                let report = self.systemProfilerBluetoothDictionary() ?? [:]
+                continuation.resume(returning: AirPodsBatteryLevels.read(from: report, address: address))
+            }
+        }
+    }
+
     /// A `system_profiler` reading, from cache when there is a fresh one.
     ///
     /// Callers used to each spawn their own; on a connect that meant the process
@@ -1626,12 +1653,11 @@ class BluetoothAudioManager: ObservableObject {
     private func runSystemProfilerBluetoothDictionary() -> [String: Any]? {
         let process = Process()
         process.launchPath = "/usr/sbin/system_profiler"
-        process.arguments = ["SPBluetoothDataType", "-json"]
+        process.arguments = ["SPBluetoothDataType", "-json", "-timeout", "4"]
 
         let outputPipe = Pipe()
         process.standardOutput = outputPipe
-        let errorPipe = Pipe()
-        process.standardError = errorPipe
+        process.standardError = FileHandle.nullDevice
 
         do {
             try process.run()
@@ -1933,8 +1959,25 @@ class BluetoothAudioManager: ObservableObject {
     
     // MARK: - HUD Display
     
+    private func dismissAirPodsHUD(for devices: [BluetoothAudioDevice]) {
+        Task { @MainActor in
+            guard let active = coordinator.sneakPeek.airPodsConnection,
+                  devices.contains(where: { $0.id == active.id }) else { return }
+            withAnimation(.smooth(duration: 0.3)) { coordinator.sneakPeek.show = false }
+        }
+    }
+
     /// Shows HUD notification for newly connected audio device
     private func showDeviceConnectedHUD(_ device: BluetoothAudioDevice) {
+        if device.deviceType.isAirPods, Defaults[.showAirPodsConnections] {
+            HUDSuppressionCoordinator.shared.suppressVolumeHUD(for: 1.5)
+            Task { @MainActor in
+                guard connectedDevices.contains(where: { $0.id == device.id }) else { return }
+                coordinator.toggleSneakPeek(status: true, type: .bluetoothAudio, duration: 5.6,
+                                            icon: device.deviceType.sfSymbol, airPodsConnection: device)
+            }
+            return
+        }
         guard Defaults[.showBluetoothDeviceConnections] else { return }
 
         cancelHUDBatteryWait(for: device)
@@ -2191,6 +2234,8 @@ class BluetoothAudioManager: ObservableObject {
     private func cleanup() {
         print("🎧 [BluetoothAudioManager] Cleaning up observers...")
         
+        connectionNotification?.unregister()
+        connectionNotification = nil
         pollingTimer?.invalidate()
         pollingTimer = nil
         

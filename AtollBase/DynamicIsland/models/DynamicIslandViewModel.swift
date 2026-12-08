@@ -80,7 +80,6 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
     }
     @Published var isTimerPopoverActive: Bool = false
     @Published var isPerAppVolumePopoverActive: Bool = false
-    @Published var isCaffeinatePopoverActive: Bool = false
     @Published var shouldRecheckHover: Bool = false
     @Published var isScrollGestureActive: Bool = false
     private var scrollGestureSuppressionTokens: Set<UUID> = []
@@ -332,9 +331,10 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
             }
             .store(in: &cancellables)
 
-        Defaults.publisher(.openNotchWidth, options: [])
-            .map { $0.newValue }
-            .removeDuplicates()
+        Publishers.Merge(
+            Defaults.publisher(.openNotchWidth, options: []).map { _ in () },
+            Defaults.publisher(.openNotchHeight, options: []).map { _ in () }
+        )
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }

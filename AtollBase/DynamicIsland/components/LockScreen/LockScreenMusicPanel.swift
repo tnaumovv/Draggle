@@ -765,7 +765,7 @@ struct LockScreenMusicPanel: View {
 
     private var sliderColor: Color {
         switch Defaults[.sliderColor] {
-        case .white:
+        case .automatic, .white:
             return widgetAppearance.primary()
         case .albumArt:
             let base = Color(nsColor: musicManager.avgColor)

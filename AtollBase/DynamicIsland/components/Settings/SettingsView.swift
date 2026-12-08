@@ -254,10 +254,6 @@ private enum SettingsSearchIndex {
         SettingsSearchEntry(tab: .general, title: "Show on a specific display", keywords: ["preferred screen", "display picker"], highlightID: SettingsTab.general.highlightID(for: "Show on a specific display")),
         SettingsSearchEntry(tab: .general, title: "Automatically switch displays", keywords: ["auto switch", "displays"], highlightID: SettingsTab.general.highlightID(for: "Automatically switch displays")),
         SettingsSearchEntry(tab: .general, title: "Hide Dynamic Island during screenshots & recordings", keywords: ["privacy", "screenshot", "recording"], highlightID: SettingsTab.general.highlightID(for: "Hide Dynamic Island during screenshots & recordings")),
-        SettingsSearchEntry(tab: .general, title: "Enable Keep Awake", keywords: ["caffeinate", "keep awake", "prevent sleep", "insomnia", "no sleep"], highlightID: SettingsTab.general.highlightID(for: "Enable Keep Awake")),
-        SettingsSearchEntry(tab: .general, title: "Show Keep Awake icon in the notch", keywords: ["caffeinate", "keep awake", "icon", "notch"], highlightID: SettingsTab.general.highlightID(for: "Show Keep Awake icon in the notch")),
-        SettingsSearchEntry(tab: .general, title: "Default duration", keywords: ["caffeinate", "keep awake", "duration", "timeout"], highlightID: SettingsTab.general.highlightID(for: "Default duration")),
-        SettingsSearchEntry(tab: .general, title: "Also keep the display awake", keywords: ["caffeinate", "keep awake", "display sleep", "screen"], highlightID: SettingsTab.general.highlightID(for: "Also keep the display awake")),
         SettingsSearchEntry(tab: .general, title: "Enable gestures", keywords: ["gestures", "trackpad"], highlightID: SettingsTab.general.highlightID(for: "Enable gestures")),
         SettingsSearchEntry(tab: .general, title: "Close gesture", keywords: ["pinch", "swipe"], highlightID: SettingsTab.general.highlightID(for: "Close gesture")),
         SettingsSearchEntry(tab: .general, title: "Reverse swipe gestures", keywords: ["reverse", "swipe", "media"], highlightID: SettingsTab.general.highlightID(for: "Reverse swipe gestures")),
@@ -316,6 +312,7 @@ private enum SettingsSearchIndex {
         SettingsSearchEntry(tab: .devices, title: "Reset all app volumes", keywords: ["per app volume", "reset", "mixer"], highlightID: SettingsTab.devices.highlightID(for: "Reset all app volumes")),
 
         // HUDs
+        SettingsSearchEntry(tab: .devices, title: "Show AirPods connection and battery", keywords: ["airpods", "battery", "bluetooth"], highlightID: SettingsTab.devices.highlightID(for: "Show AirPods connection and battery")),
         SettingsSearchEntry(tab: .devices, title: "Show Bluetooth device connections", keywords: ["bluetooth", "hud"], highlightID: SettingsTab.devices.highlightID(for: "Show Bluetooth device connections")),
         SettingsSearchEntry(tab: .devices, title: "Use circular battery indicator", keywords: ["battery", "circular"], highlightID: SettingsTab.devices.highlightID(for: "Use circular battery indicator")),
         SettingsSearchEntry(tab: .devices, title: "Show battery percentage text in HUD", keywords: ["battery text"], highlightID: SettingsTab.devices.highlightID(for: "Show battery percentage text in HUD")),
@@ -398,6 +395,10 @@ private enum SettingsSearchIndex {
         // Appearance
         SettingsSearchEntry(tab: .appearance, title: "Main screen style", keywords: ["dynamic island", "pill", "non-notch", "display style", "notch style"], highlightID: SettingsTab.appearance.highlightID(for: "Main screen style")),
         SettingsSearchEntry(tab: .appearance, title: "Settings icon in notch", keywords: ["settings button", "toolbar"], highlightID: SettingsTab.appearance.highlightID(for: "Settings icon in notch")),
+        SettingsSearchEntry(tab: .appearance, title: "Liquid Glass", keywords: ["glass", "notch", "transparency", "прозрачность"], highlightID: SettingsTab.appearance.highlightID(for: "Liquid Glass")),
+        SettingsSearchEntry(tab: .appearance, title: "Quick action order", keywords: ["actions", "reorder", "toolbar", "порядок", "действия"], highlightID: SettingsTab.appearance.highlightID(for: "Quick action order")),
+        SettingsSearchEntry(tab: .appearance, title: "Tab order", keywords: ["reorder", "tabs", "layout", "порядок", "вкладки"], highlightID: SettingsTab.appearance.highlightID(for: "Tab order")),
+        SettingsSearchEntry(tab: .appearance, title: "Expanded notch height", keywords: ["size", "height", "resize", "высота", "размер"], highlightID: SettingsTab.appearance.highlightID(for: "Expanded notch height")),
         SettingsSearchEntry(tab: .appearance, title: "Tab bar position", keywords: ["tabs", "tab bar", "rail", "left", "leading", "sidebar"], highlightID: SettingsTab.appearance.highlightID(for: "Tab bar position")),
         SettingsSearchEntry(tab: .appearance, title: "Switch tabs on hover", keywords: ["tabs", "hover", "switch"], highlightID: SettingsTab.appearance.highlightID(for: "Switch tabs on hover")),
         SettingsSearchEntry(tab: .appearance, title: "Enable window shadow", keywords: ["shadow", "appearance"], highlightID: SettingsTab.appearance.highlightID(for: "Enable window shadow")),
@@ -1141,8 +1142,6 @@ struct GeneralSettings: View {
     @Default(.externalDisplayStyle) var externalDisplayStyle
     @Default(.dynamicIslandTopMargin) var dynamicIslandTopMargin
     @Default(.hideNonNotchUntilHover) var hideNonNotchUntilHover
-    @Default(.enableCaffeinate) var enableCaffeinate
-    @Default(.caffeinateDefaultDuration) var caffeinateDefaultDuration
 
     private func highlightID(_ title: String) -> String {
         SettingsTab.general.highlightID(for: title)
@@ -1296,37 +1295,6 @@ struct GeneralSettings: View {
             }
 
             gestureControls()
-
-            Section {
-                Defaults.Toggle(key: .enableCaffeinate) {
-                    Text("Enable Keep Awake")
-                }
-                .settingsHighlight(id: highlightID("Enable Keep Awake"))
-
-                Defaults.Toggle(key: .showCaffeinateIcon) {
-                    Text("Show Keep Awake icon in the notch")
-                }
-                .disabled(!enableCaffeinate)
-                .settingsHighlight(id: highlightID("Show Keep Awake icon in the notch"))
-
-                Picker("Default duration", selection: $caffeinateDefaultDuration) {
-                    ForEach(CaffeinateDuration.allCases) { duration in
-                        Text(duration.displayName).tag(duration)
-                    }
-                }
-                .disabled(!enableCaffeinate)
-                .settingsHighlight(id: highlightID("Default duration"))
-
-                Defaults.Toggle(key: .caffeinateKeepsDisplayAwake) {
-                    Text("Also keep the display awake")
-                }
-                .disabled(!enableCaffeinate)
-                .settingsHighlight(id: highlightID("Also keep the display awake"))
-            } header: {
-                Text("Keep Awake")
-            } footer: {
-                Text("Holds a power assertion so the Mac will not sleep, the way the caffeinate command does. Turning this off also ends a session that is already running. With the display option off, the screen can still sleep while the system stays up.")
-            }
 
             Section {
                 Defaults.Toggle(key: .showScreenCleaningIcon) {
@@ -2902,6 +2870,10 @@ private struct DevicesSettingsView: View {
             }
 
             Section {
+                Defaults.Toggle(key: .showAirPodsConnections) {
+                    Text("Show AirPods connection and battery")
+                }
+                .settingsHighlight(id: highlightID("Show AirPods connection and battery"))
                 Defaults.Toggle(key: .showBluetoothDeviceConnections) {
                     Text("Show Bluetooth device connections")
                 }
@@ -4977,6 +4949,8 @@ struct Appearance: View {
     @Default(.selectedVisualizer) var selectedVisualizer
     @Default(.customAppIcons) private var customAppIcons
     @Default(.selectedAppIconID) private var selectedAppIconID
+    @Default(.openNotchHeight) private var openNotchHeight
+    @Default(.notchTabOrder) private var notchTabOrder
     @Default(.openNotchWidth) var openNotchWidth
     @Default(.closedNotchWidth) var closedNotchWidth
     @Default(.customizePhysicalNotchWidth) var customizePhysicalNotchWidth
@@ -5005,15 +4979,6 @@ struct Appearance: View {
         return screen.safeAreaInsets.top > 0
     }
 
-    private var notchWidthRange: ClosedRange<Double> {
-        let minW = Double(currentRecommendedMinimumNotchWidth())
-        let maxW = min(900, Double(maxAllowedNotchWidth()))
-        return minW...max(minW, maxW)
-    }
-    private var defaultOpenNotchWidth: CGFloat {
-        currentRecommendedMinimumNotchWidth()
-    }
-
     private func highlightID(_ title: String) -> String {
         SettingsTab.appearance.highlightID(for: title)
     }
@@ -5029,6 +4994,11 @@ struct Appearance: View {
 
     var body: some View {
         Form {
+            notchLayoutControls()
+            tabOrderControls()
+            HeaderActionOrderSettings()
+                .settingsHighlight(id: highlightID("Quick action order"))
+
             Section {
                 Toggle("Always show tabs", isOn: $coordinator.alwaysShowTabs)
                 Defaults.Toggle(key: .settingsIconInNotch) {
@@ -5073,8 +5043,6 @@ struct Appearance: View {
             }
 
             tabBarControls()
-
-            notchWidthControls()
 
             Section {
                 Defaults.Toggle(key: .coloredSpectrogram) {
@@ -5555,37 +5523,86 @@ struct Appearance: View {
     }
 
     @ViewBuilder
-    private func notchWidthControls() -> some View {
+    private func tabOrderControls() -> some View {
+        let tabs = coordinator.orderedTabs
         Section {
-            let recommendedMin = currentRecommendedMinimumNotchWidth()
-            let tabCount = enabledStandardTabCount()
-            let dynamicRange = Double(recommendedMin)...900
-            
-            let closedRange = Double(80)...400
-            let minimalisticRange = Double(250)...600
+            if tabs.isEmpty {
+                Text("No tabs enabled").foregroundStyle(.secondary)
+            }
+            ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
+                HStack {
+                    Image(systemName: tab.icon).frame(width: 20)
+                    Text(verbatim: tab.label)
+                    Spacer()
+                    Button {
+                        coordinator.moveTab(tab.id, by: -1)
+                    } label: {
+                        Label("Move earlier", systemImage: "chevron.up")
+                    }
+                    .disabled(index == 0)
+                    .help("Move earlier")
+                    Button {
+                        coordinator.moveTab(tab.id, by: 1)
+                    } label: {
+                        Label("Move later", systemImage: "chevron.down")
+                    }
+                    .disabled(index == tabs.count - 1)
+                    .help("Move later")
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+            }
+            Button("Reset tab order") { notchTabOrder = [] }
+                .disabled(notchTabOrder.isEmpty)
+        } header: {
+            Text("Tab order")
+        }
+        .settingsHighlight(id: highlightID("Tab order"))
+    }
 
-            let widthBinding = Binding<Double>(
-                get: { Double(openNotchWidth) },
-                set: { newValue in
-                    let clamped = min(max(newValue, dynamicRange.lowerBound), dynamicRange.upperBound)
-                    let value = CGFloat(clamped)
-                    if openNotchWidth != value {
-                        openNotchWidth = value
-                    }
-                }
+    @ViewBuilder
+    private func notchLayoutControls() -> some View {
+        Section {
+            NotchGlassToggle()
+                .settingsHighlight(id: highlightID("Liquid Glass"))
+
+            let maximum = min(900, maxAllowedNotchWidth())
+            let minimum = min(currentRecommendedMinimumNotchWidth(), maximum)
+            let range = minimum...max(minimum + 1, maximum)
+            let widthBinding = Binding<CGFloat>(
+                get: { min(max(openNotchWidth, minimum), maximum) },
+                set: { openNotchWidth = min(max($0, minimum), maximum) }
             )
-            
-            let closedWidthBinding = Binding<Double>(
-                get: { Double(closedNotchWidth) },
-                set: { newValue in
-                    let clamped = min(max(newValue, closedRange.lowerBound), closedRange.upperBound)
-                    let value = CGFloat(clamped)
-                    if closedNotchWidth != value {
-                        closedNotchWidth = value
-                        NotificationCenter.default.post(name: Notification.Name.notchHeightChanged, object: nil)
-                    }
+            Slider(value: widthBinding, in: range, step: min(10, range.upperBound - minimum)) {
+                HStack {
+                    Text("Expanded notch width")
+                    Spacer()
+                    Text("\(Int(widthBinding.wrappedValue)) pt").foregroundStyle(.secondary)
                 }
-            )
+            }
+            .disabled(enableMinimalisticUI || minimum == maximum)
+            .settingsHighlight(id: highlightID("Expanded notch width"))
+
+            Slider(value: $openNotchHeight, in: openNotchHeightRange, step: 10) {
+                HStack {
+                    Text("Expanded notch height")
+                    Spacer()
+                    Text("\(Int(openNotchHeight)) pt").foregroundStyle(.secondary)
+                }
+            }
+            .disabled(enableMinimalisticUI)
+            .settingsHighlight(id: highlightID("Expanded notch height"))
+
+            HStack {
+                let tabCount = enabledStandardTabCount()
+                Text("\(tabCount) tab\(tabCount == 1 ? "" : "s") enabled · min \(Int(minimum)) pt")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Reset Width") { openNotchWidth = minimum }
+                    .disabled(enableMinimalisticUI || abs(openNotchWidth - minimum) < 0.5)
+                    .buttonStyle(.bordered)
+            }
 
             Defaults.Toggle(key: .customizePhysicalNotchWidth) {
                 Text("Customize physical notch width")
@@ -5594,56 +5611,24 @@ struct Appearance: View {
                 NotificationCenter.default.post(name: Notification.Name.notchHeightChanged, object: nil)
             }
             .settingsHighlight(id: highlightID("Customize physical notch width"))
-            
-            Slider(
-                value: closedWidthBinding,
-                in: closedRange,
-                step: 5
-            ) {
+
+            Slider(value: $closedNotchWidth, in: 80...400, step: 5) {
                 HStack {
                     Text("Closed notch / pill width")
                     Spacer()
-                    Text("\(Int(closedNotchWidth)) px")
-                        .foregroundStyle(.secondary)
+                    Text("\(Int(closedNotchWidth)) pt").foregroundStyle(.secondary)
                 }
+            }
+            .onChange(of: closedNotchWidth) {
+                NotificationCenter.default.post(name: Notification.Name.notchHeightChanged, object: nil)
             }
             .settingsHighlight(id: highlightID("Closed notch / pill width"))
-
-            Slider(
-                value: widthBinding,
-                in: dynamicRange,
-                step: 10
-            ) {
-                HStack {
-                    Text("Expanded notch width")
-                    Spacer()
-                    Text("\(Int(openNotchWidth)) px")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .disabled(enableMinimalisticUI)
-            .settingsHighlight(id: highlightID("Expanded notch width"))
-
-            HStack {
-                Text("\(tabCount) tab\(tabCount == 1 ? "" : "s") enabled · min \(Int(recommendedMin)) px")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Reset Width") {
-                    openNotchWidth = recommendedMin
-                }
-                .disabled(abs(openNotchWidth - recommendedMin) < 0.5)
-                .buttonStyle(.bordered)
-            }
         } header: {
-            HStack {
-                Text("Notch width")
-                customBadge(text: "Beta")
-            }
+            Text("Notch layout")
         } footer: {
             Text(enableMinimalisticUI
-                ? String(localized: "Expanded width adjustments apply only to the standard notch layout. Disable Minimalistic UI to edit this value.")
-                : String(localized: "Recommended minimum width adjusts automatically based on the number of enabled tabs."))
+                ? String(localized: "Expanded size adjustments apply to the standard notch layout.")
+                : String(localized: "Tabs can grow taller to fit their content."))
         }
         .onAppear {
             enforceMinimumNotchWidth()
@@ -7337,7 +7322,6 @@ struct Shortcuts: View {
     @Default(.enableShortcuts) var enableShortcuts
     @Default(.enableStatsFeature) var enableStatsFeature
     @Default(.enableColorPickerFeature) var enableColorPickerFeature
-    @Default(.enableCaffeinate) var enableCaffeinateFeature
 
     private func highlightID(_ title: String) -> String {
         SettingsTab.shortcuts.highlightID(for: title)
@@ -7367,26 +7351,6 @@ struct Shortcuts: View {
                     Text("Media")
                 } footer: {
                     Text("Sneak Peek shows the media title and artist under the notch for a few seconds.")
-                        .multilineTextAlignment(.trailing)
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
-                }
-
-                Section {
-                    VStack(alignment: .leading) {
-                        KeyboardShortcuts.Recorder("Toggle Keep Awake:", name: .toggleCaffeinate)
-                            .disabled(!enableShortcuts || !enableCaffeinateFeature)
-                        if !enableCaffeinateFeature {
-                            Text("Keep Awake is disabled")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .padding(.top, 2)
-                        }
-                    }
-                } header: {
-                    Text("Keep Awake")
-                } footer: {
-                    Text("Starts the default duration set in General, or ends a running session.")
                         .multilineTextAlignment(.trailing)
                         .foregroundStyle(.secondary)
                         .font(.caption)

@@ -17,6 +17,7 @@
 		BF061D79877D4EF1805EEC39 /* WallpaperBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8717E453B88445FB87C5F2A /* WallpaperBackupTests.swift */; };
 		738C4EBB63E3449B923997D0 /* MenuBarClearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB37667F763422E97DEEB49 /* MenuBarClearanceTests.swift */; };
 		17AA7C6D546B38C6760FCCED /* NotchSizingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECFB7A46184FB9E3683993AD /* NotchSizingTests.swift */; };
+		1E88C79CDB314814A207930D /* NotchTabOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28A356A075054FA88EA206A5 /* NotchTabOrderTests.swift */; };
 		C4A1D0000000000000000001 /* TimerCountdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1D0000000000000000002 /* TimerCountdownTests.swift */; };
 		7E1ADF1D2EA209B1001DA867 /* SkyLightWindow in Frameworks */ = {isa = PBXBuildFile; productRef = 7E61181E2E24071E0050006C /* SkyLightWindow */; };
 		7E288D122F1659EF0020C117 /* AtollExtensionKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7E288D112F1659EF0020C117 /* AtollExtensionKit */; };
@@ -48,7 +49,6 @@
 		A1B2C3D40000000000000001 /* LyricsMetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000002 /* LyricsMetadataTests.swift */; };
 		A1B2C3D40000000000000003 /* NetEaseLyricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000004 /* NetEaseLyricsTests.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* ExtensionRPCServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* ExtensionRPCServerTests.swift */; };
-		A1C0FFEE0001000000000001 /* CaffeinateManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0001000000000002 /* CaffeinateManagerTests.swift */; };
 		A1C0FFEE0002000000000001 /* PerAppVolumeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0002000000000002 /* PerAppVolumeTests.swift */; };
 		A1C0FFEE0003000000000001 /* PinnedLyricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0003000000000002 /* PinnedLyricsTests.swift */; };
 		A1C0FFEE0004000000000001 /* UnsyncedLyricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0004000000000002 /* UnsyncedLyricsTests.swift */; };
@@ -121,6 +121,7 @@
 		CC359C7319B5F9C7B52DA030 /* FullscreenHidePolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullscreenHidePolicyTests.swift; sourceTree = "<group>"; };
 		2EB37667F763422E97DEEB49 /* MenuBarClearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarClearanceTests.swift; sourceTree = "<group>"; };
 		ECFB7A46184FB9E3683993AD /* NotchSizingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchSizingTests.swift; sourceTree = "<group>"; };
+		28A356A075054FA88EA206A5 /* NotchTabOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchTabOrderTests.swift; sourceTree = "<group>"; };
 		C4A1D0000000000000000002 /* TimerCountdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerCountdownTests.swift; sourceTree = "<group>"; };
 		47C39E67B09152F6665ED683 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		54078F29304A9DBBEFBDF932 /* DynamicIslandUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DynamicIslandUITests.swift; sourceTree = "<group>"; };
@@ -145,7 +146,6 @@
 		A1B2C3D40000000000000002 /* LyricsMetadataTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LyricsMetadataTests.swift; sourceTree = "<group>"; };
 		A1B2C3D40000000000000004 /* NetEaseLyricsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetEaseLyricsTests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B5D /* ExtensionRPCServerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExtensionRPCServerTests.swift; sourceTree = "<group>"; };
-		A1C0FFEE0001000000000002 /* CaffeinateManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CaffeinateManagerTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0002000000000002 /* PerAppVolumeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PerAppVolumeTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0003000000000002 /* PinnedLyricsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PinnedLyricsTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0004000000000002 /* UnsyncedLyricsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnsyncedLyricsTests.swift; sourceTree = "<group>"; };
@@ -296,7 +296,6 @@
 				DFA269966BB987D4A1B411A2 /* SpotifyLibraryTests.swift */,
 				A1C0FFEE0003000000000002 /* PinnedLyricsTests.swift */,
 				A1C0FFEE0002000000000002 /* PerAppVolumeTests.swift */,
-				A1C0FFEE0001000000000002 /* CaffeinateManagerTests.swift */,
 				A1C0FFEE0004000000000002 /* UnsyncedLyricsTests.swift */,
 				C1DE0FAV0001000000000002 /* CiderFavoritingTests.swift */,
 				17B37667F763422E97DEEB49 /* LockScreenDisplayContextProviderTests.swift */,
@@ -307,6 +306,7 @@
 				D8717E453B88445FB87C5F2A /* WallpaperBackupTests.swift */,
 				2EB37667F763422E97DEEB49 /* MenuBarClearanceTests.swift */,
 				ECFB7A46184FB9E3683993AD /* NotchSizingTests.swift */,
+				28A356A075054FA88EA206A5 /* NotchTabOrderTests.swift */,
 				C4A1D0000000000000000002 /* TimerCountdownTests.swift */,
 				A1B2C3D40000000000000002 /* LyricsMetadataTests.swift */,
 				A1B2C3D40000000000000004 /* NetEaseLyricsTests.swift */,
@@ -603,7 +603,6 @@
 				B4777BB9FE29243B253B8306 /* SpotifyLibraryTests.swift in Sources */,
 				A1C0FFEE0003000000000001 /* PinnedLyricsTests.swift in Sources */,
 				A1C0FFEE0002000000000001 /* PerAppVolumeTests.swift in Sources */,
-				A1C0FFEE0001000000000001 /* CaffeinateManagerTests.swift in Sources */,
 				A1C0FFEE0004000000000001 /* UnsyncedLyricsTests.swift in Sources */,
 				C1DE0FAV0001000000000001 /* CiderFavoritingTests.swift in Sources */,
 				178C4EBB63E3449B923997D0 /* LockScreenDisplayContextProviderTests.swift in Sources */,
@@ -614,6 +613,7 @@
 				BF061D79877D4EF1805EEC39 /* WallpaperBackupTests.swift in Sources */,
 				738C4EBB63E3449B923997D0 /* MenuBarClearanceTests.swift in Sources */,
 				17AA7C6D546B38C6760FCCED /* NotchSizingTests.swift in Sources */,
+				1E88C79CDB314814A207930D /* NotchTabOrderTests.swift in Sources */,
 				C4A1D0000000000000000001 /* TimerCountdownTests.swift in Sources */,
 				A1B2C3D40000000000000001 /* LyricsMetadataTests.swift in Sources */,
 				A1B2C3D40000000000000003 /* NetEaseLyricsTests.swift in Sources */,

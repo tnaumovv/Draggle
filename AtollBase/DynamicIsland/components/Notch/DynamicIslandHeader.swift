@@ -30,24 +30,11 @@ struct DynamicIslandHeader: View {
     @ObservedObject var doNotDisturbManager = DoNotDisturbManager.shared
     @ObservedObject var screenCleaningManager = ScreenCleaningManager.shared
     @ObservedObject var keyboardCleaningManager = KeyboardCleaningManager.shared
-    @ObservedObject var caffeinateManager = CaffeinateManager.shared
     @State private var showClipboardPopover = false
     @State private var showColorPickerPopover = false
     @State private var showTimerPopover = false
     @State private var showPerAppVolumePopover = false
-    @State private var showCaffeinatePopover = false
-    @Default(.enableTimerFeature) var enableTimerFeature
-    @Default(.timerDisplayMode) var timerDisplayMode
-    @Default(.showClipboardIcon) var showClipboardIcon
-    @Default(.showColorPickerIcon) var showColorPickerIcon
-    @Default(.enablePerAppVolume) var enablePerAppVolume
-    @Default(.showPerAppVolumeIcon) var showPerAppVolumeIcon
-    @Default(.enableCaffeinate) var enableCaffeinate
-    @Default(.showCaffeinateIcon) var showCaffeinateIcon
-    @Default(.showScreenCleaningIcon) var showScreenCleaningIcon
-    @Default(.showKeyboardCleaningIcon) var showKeyboardCleaningIcon
-    @Default(.clipboardDisplayMode) var clipboardDisplayMode
-    @Default(.clipboardProvider) var clipboardProvider
+    private var quickActions = HeaderActions()
     @Default(.showBatteryIndicator) var showBatteryIndicator
     @Default(.showBatteryPercentInside) var showBatteryPercentInside
     @Default(.showMinimalisticBatteryIndicator) var showMinimalisticBatteryIndicator
@@ -69,12 +56,7 @@ struct DynamicIslandHeader: View {
         "gearshape": 14.2,
         // Not solved against measured ink the way the others were: the three
         // sliders stand slightly taller than `timer`, so this trims to match.
-        "slider.vertical.3": 13.8,
-        // Unlike the sizes above, these two were not solved against measured
-        // ink height -- they are the row default, nudged down because the cup
-        // glyph carries a saucer and so reads a shade wider than `timer`.
-        "cup.and.saucer": 14.0,
-        "cup.and.saucer.fill": 14.0
+        "slider.vertical.3": 13.8
     ]
 
     /// One glyph in the header row, on a common centre.
@@ -123,240 +105,11 @@ struct DynamicIslandHeader: View {
             // of this size.
             HStack(spacing: 8) {
                 if vm.notchState == .open && !enableMinimalisticUI {
-                    if Defaults[.showMirror] {
-                        Button(action: {
-                            vm.toggleCameraPreview()
-                        }) {
-                            Capsule()
-                                .fill(.black)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    headerGlyph("web.camera")
-                                }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
-                    
-                    if Defaults[.enableClipboardManager]
-                        && showClipboardIcon
-                        // With an external provider the icon is the way into that app,
-                        // so it stays put no matter which built-in display mode is set.
-                        // (`clipboardProvider` is observed so this re-evaluates on change.)
-                        && (ClipboardProviderManager.resolvedProvider.isExternal
-                            || clipboardDisplayMode != .separateTab) {
-                        Button(action: {
-                            // An external clipboard app takes the tap instead of Atoll's own UI.
-                            if ClipboardProviderManager.handleClipboardTrigger() { return }
-
-                            // Switch behavior based on display mode
-                            switch clipboardDisplayMode {
-                            case .panel:
-                                ClipboardPanelManager.shared.toggleClipboardPanel()
-                            case .popover:
-                                showClipboardPopover.toggle()
-                            case .separateTab:
-                                coordinator.currentView = .notes
-                            case .notchTab:
-                                // Cancel the auto-close armed by toggleNotchOpen so it can't
-                                // close the notch shortly after we switch into the clipboard tab.
-                                AppDelegate.shared?.cancelPendingNotchAutoClose()
-                                // Toggle: a second tap on the clipboard button leaves the tab.
-                                coordinator.currentView = (coordinator.currentView == .clipboard) ? .home : .clipboard
-                            }
-                        }) {
-                            Capsule()
-                                .fill(.black)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    headerGlyph("list.clipboard")
-                                }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                        .popover(isPresented: $showClipboardPopover, arrowEdge: .bottom) {
-                            ClipboardPopover()
-                        }
-                        .onChange(of: showClipboardPopover) { isActive in
-                            vm.isClipboardPopoverActive = isActive
-                            
-                            // If popover was closed, trigger a hover recheck
-                            if !isActive {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                    vm.shouldRecheckHover.toggle()
-                                }
-                            }
-                        }
-                        .onAppear {
-                            // Skip polling while another app owns the clipboard history.
-                            if ClipboardProviderManager.usesBuiltInClipboard && !clipboardManager.isMonitoring {
-                                clipboardManager.startMonitoring()
-                            }
-                        }
-                    }
-                    
-                    // ColorPicker button
-                    if Defaults[.enableColorPickerFeature] && showColorPickerIcon{
-                        Button(action: {
-                            switch Defaults[.colorPickerDisplayMode] {
-                            case .panel:
-                                ColorPickerPanelManager.shared.toggleColorPickerPanel()
-                            case .popover:
-                                showColorPickerPopover.toggle()
-                            }
-                        }) {
-                            Capsule()
-                                .fill(.black)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    headerGlyph("eyedropper")
-                                }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                        .popover(isPresented: $showColorPickerPopover, arrowEdge: .bottom) {
-                            ColorPickerPopover()
-                        }
-                        .onChange(of: showColorPickerPopover) { isActive in
-                            vm.isColorPickerPopoverActive = isActive
-                            
-                            // If popover was closed, trigger a hover recheck
-                            if !isActive {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                    vm.shouldRecheckHover.toggle()
-                                }
-                            }
-                        }
-                    }
-                    
-                    if Defaults[.enableTimerFeature] && timerDisplayMode == .popover {
-                        Button(action: {
-                            withAnimation(.smooth) {
-                                showTimerPopover.toggle()
-                            }
-                        }) {
-                            Capsule()
-                                .fill(.black)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    headerGlyph("timer")
-                                }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                        .popover(isPresented: $showTimerPopover, arrowEdge: .bottom) {
-                            TimerPopover()
-                        }
-                        .onChange(of: showTimerPopover) { isActive in
-                            vm.isTimerPopoverActive = isActive
-                            if !isActive {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                    vm.shouldRecheckHover.toggle()
-                                }
-                            }
-                        }
-                    }
-                    
-                    if enablePerAppVolume && showPerAppVolumeIcon {
-                        Button(action: {
-                            withAnimation(.smooth) {
-                                showPerAppVolumePopover.toggle()
-                            }
-                        }) {
-                            Capsule()
-                                .fill(.black)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    headerGlyph("slider.vertical.3")
-                                }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                        .popover(isPresented: $showPerAppVolumePopover, arrowEdge: .bottom) {
-                            PerAppVolumePopover()
-                        }
-                        .onChange(of: showPerAppVolumePopover) { isActive in
-                            vm.isPerAppVolumePopoverActive = isActive
-
-                            if !isActive {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                    vm.shouldRecheckHover.toggle()
-                                }
-                            }
-                        }
+                    ForEach(quickActions.visible, id: \.self) { action in
+                        quickActionButton(action)
+                            .accessibilityLabel(action.title)
                     }
 
-                    if enableCaffeinate && showCaffeinateIcon {
-                        Button(action: {
-                            withAnimation(.smooth) {
-                                showCaffeinatePopover.toggle()
-                            }
-                        }) {
-                            Capsule()
-                                .fill(.black)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    // Tinting the active state is the only
-                                    // signal the closed row can give that the
-                                    // Mac is being held awake, so it is not
-                                    // just a filled-vs-hollow glyph swap.
-                                    headerGlyph(
-                                        caffeinateManager.isActive ? "cup.and.saucer.fill" : "cup.and.saucer",
-                                        color: caffeinateManager.isActive ? .yellow : .white
-                                    )
-                                }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                        .popover(isPresented: $showCaffeinatePopover, arrowEdge: .bottom) {
-                            CaffeinatePopover()
-                        }
-                        .onChange(of: showCaffeinatePopover) { isActive in
-                            vm.isCaffeinatePopoverActive = isActive
-
-                            if !isActive {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                    vm.shouldRecheckHover.toggle()
-                                }
-                            }
-                        }
-                    }
-
-                    // Cleaning quick toggles (opt-in)
-                    if showScreenCleaningIcon {
-                        QuickToggleButton(
-                            isActive: screenCleaningManager.isActive,
-                            help: "Clean screen",
-                            action: { screenCleaningManager.toggle() }
-                        ) {
-                            headerGlyph(
-                                "sparkles.tv.fill",
-                                color: screenCleaningManager.isActive ? .accentColor : .white
-                            )
-                        }
-                    }
-
-                    if showKeyboardCleaningIcon {
-                        QuickToggleButton(
-                            isActive: keyboardCleaningManager.isActive,
-                            help: "Clean keyboard",
-                            action: { keyboardCleaningManager.toggle() }
-                        ) {
-                            headerGlyph(
-                                "keyboard.badge.eye",
-                                color: keyboardCleaningManager.isActive ? .accentColor : .white
-                            )
-                        }
-                    }
-
-                    if Defaults[.settingsIconInNotch] {
-                        Button(action: {
-                            SettingsWindowController.shared.showWindow()
-                        }) {
-                            Capsule()
-                                .fill(.black)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    headerGlyph("gearshape")
-                                }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
-                    
                     // Screen Recording Indicator
                     if Defaults[.enableScreenRecordingDetection] && Defaults[.showRecordingIndicator] && !shouldSuppressStatusIndicators {
                         RecordingIndicator()
@@ -418,7 +171,7 @@ struct DynamicIslandHeader: View {
             // Only toggle if clipboard is enabled
             if Defaults[.enableClipboardManager] {
                 if ClipboardProviderManager.handleClipboardTrigger() { return }
-                switch clipboardDisplayMode {
+                switch quickActions.clipboardDisplayMode {
                 case .panel:
                     ClipboardPanelManager.shared.toggleClipboardPanel()
                 case .popover:
@@ -443,29 +196,23 @@ struct DynamicIslandHeader: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ToggleClipboardPopover"))) { _ in
             // Handle keyboard shortcut for popover mode
-            if Defaults[.enableClipboardManager] && clipboardDisplayMode == .popover {
+            if Defaults[.enableClipboardManager] && quickActions.clipboardDisplayMode == .popover {
                 showClipboardPopover.toggle()
             }
         }
-        .onChange(of: enablePerAppVolume) { _, newValue in
+        .onChange(of: quickActions.enablePerAppVolume) { _, newValue in
             if !newValue {
                 showPerAppVolumePopover = false
                 vm.isPerAppVolumePopoverActive = false
             }
         }
-        .onChange(of: enableCaffeinate) { _, newValue in
-            if !newValue {
-                showCaffeinatePopover = false
-                vm.isCaffeinatePopoverActive = false
-            }
-        }
-        .onChange(of: enableTimerFeature) { _, newValue in
+        .onChange(of: quickActions.enableTimerFeature) { _, newValue in
             if !newValue {
                 showTimerPopover = false
                 vm.isTimerPopoverActive = false
             }
         }
-        .onChange(of: timerDisplayMode) { _, mode in
+        .onChange(of: quickActions.timerDisplayMode) { _, mode in
             if mode == .tab {
                 showTimerPopover = false
                 vm.isTimerPopoverActive = false
@@ -475,6 +222,149 @@ struct DynamicIslandHeader: View {
 }
 
 private extension DynamicIslandHeader {
+    func headerButton(_ action: HeaderAction, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Capsule()
+                .fill(.black)
+                .frame(width: 30, height: 30)
+                .overlay { headerGlyph(action.symbol) }
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+
+    @ViewBuilder
+    func quickActionButton(_ action: HeaderAction) -> some View {
+        switch action {
+        case .camera:
+            headerButton(action) {
+                vm.toggleCameraPreview()
+            }
+        case .clipboard:
+            headerButton(action) {
+                // An external clipboard app takes the tap instead of Atoll's own UI.
+                if ClipboardProviderManager.handleClipboardTrigger() { return }
+
+                // Switch behavior based on display mode
+                switch quickActions.clipboardDisplayMode {
+                case .panel:
+                    ClipboardPanelManager.shared.toggleClipboardPanel()
+                case .popover:
+                    showClipboardPopover.toggle()
+                case .separateTab:
+                    coordinator.currentView = .notes
+                case .notchTab:
+                    // Cancel the auto-close armed by toggleNotchOpen so it can't
+                    // close the notch shortly after we switch into the clipboard tab.
+                    AppDelegate.shared?.cancelPendingNotchAutoClose()
+                    // Toggle: a second tap on the clipboard button leaves the tab.
+                    coordinator.currentView = (coordinator.currentView == .clipboard) ? .home : .clipboard
+                }
+            }
+            .popover(isPresented: $showClipboardPopover, arrowEdge: .bottom) {
+                ClipboardPopover()
+            }
+            .onChange(of: showClipboardPopover) { isActive in
+                vm.isClipboardPopoverActive = isActive
+
+                // If popover was closed, trigger a hover recheck
+                if !isActive {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        vm.shouldRecheckHover.toggle()
+                    }
+                }
+            }
+            .onAppear {
+                // Skip polling while another app owns the clipboard history.
+                if ClipboardProviderManager.usesBuiltInClipboard && !clipboardManager.isMonitoring {
+                    clipboardManager.startMonitoring()
+                }
+            }
+        case .colorPicker:
+            headerButton(action) {
+                switch Defaults[.colorPickerDisplayMode] {
+                case .panel:
+                    ColorPickerPanelManager.shared.toggleColorPickerPanel()
+                case .popover:
+                    showColorPickerPopover.toggle()
+                }
+            }
+            .popover(isPresented: $showColorPickerPopover, arrowEdge: .bottom) {
+                ColorPickerPopover()
+            }
+            .onChange(of: showColorPickerPopover) { isActive in
+                vm.isColorPickerPopoverActive = isActive
+
+                // If popover was closed, trigger a hover recheck
+                if !isActive {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        vm.shouldRecheckHover.toggle()
+                    }
+                }
+            }
+        case .timer:
+            headerButton(action) {
+                withAnimation(.smooth) {
+                    showTimerPopover.toggle()
+                }
+            }
+            .popover(isPresented: $showTimerPopover, arrowEdge: .bottom) {
+                TimerPopover()
+            }
+            .onChange(of: showTimerPopover) { isActive in
+                vm.isTimerPopoverActive = isActive
+                if !isActive {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        vm.shouldRecheckHover.toggle()
+                    }
+                }
+            }
+        case .appVolume:
+            headerButton(action) {
+                withAnimation(.smooth) {
+                    showPerAppVolumePopover.toggle()
+                }
+            }
+            .popover(isPresented: $showPerAppVolumePopover, arrowEdge: .bottom) {
+                PerAppVolumePopover()
+            }
+            .onChange(of: showPerAppVolumePopover) { isActive in
+                vm.isPerAppVolumePopoverActive = isActive
+
+                if !isActive {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        vm.shouldRecheckHover.toggle()
+                    }
+                }
+            }
+        case .cleanScreen:
+            QuickToggleButton(
+                isActive: screenCleaningManager.isActive,
+                help: "Clean screen",
+                action: { screenCleaningManager.toggle() }
+            ) {
+                headerGlyph(
+                    action.symbol,
+                    color: screenCleaningManager.isActive ? .accentColor : .white
+                )
+            }
+        case .cleanKeyboard:
+            QuickToggleButton(
+                isActive: keyboardCleaningManager.isActive,
+                help: "Clean keyboard",
+                action: { keyboardCleaningManager.toggle() }
+            ) {
+                headerGlyph(
+                    action.symbol,
+                    color: keyboardCleaningManager.isActive ? .accentColor : .white
+                )
+            }
+        case .settings:
+            headerButton(action) {
+                SettingsWindowController.shared.showWindow()
+            }
+        }
+    }
+
     var shouldSuppressStatusIndicators: Bool {
         Defaults[.settingsIconInNotch]
             && Defaults[.enableClipboardManager]

@@ -75,6 +75,7 @@ struct ContentView: View {
     @State private var downloadManager = DownloadManager.shared
     @ObservedObject var shelfState = ShelfStateViewModel.shared
     
+    @Default(.useOpenNotchGlass) private var useOpenNotchGlass
     @Default(.tabBarPosition) var tabBarPosition
     @Default(.enableStatsFeature) var enableStatsFeature
     @Default(.showCpuGraph) var showCpuGraph
@@ -106,6 +107,7 @@ struct ContentView: View {
     @Default(.showStandardMediaControls) var showStandardMediaControls
     @Default(.externalDisplayStyle) var externalDisplayStyle
     @Default(.hideNonNotchUntilHover) var hideNonNotchUntilHover
+    @Default(.openNotchHeight) private var openNotchHeight
     @Default(.openFullNotchFromHidden) var openFullNotchFromHidden
     @Default(.terminalStickyMode) var terminalStickyMode
     
@@ -131,6 +133,10 @@ struct ContentView: View {
             return connectivitySize
         }
         
+        if visibleAirPodsConnection != nil, vm.notchState == .closed {
+            return AirPodsConnectionHUD.size(cameraHeight: vm.effectiveClosedNotchHeight)
+        }
+
         // When inline sneak peek is active in closed notch, use the wider inline width
         // so the outer maxWidth frame doesn't clip the expanded content
         let airPodsListeningModeSneakActive = vm.notchState == .closed
@@ -408,6 +414,8 @@ struct ContentView: View {
     /// Whether the global sneak peek is visible on this specific screen.
     private var isSneakPeekVisibleOnCurrentScreen: Bool {
         guard coordinator.sneakPeek.show else { return false }
+        if coordinator.sneakPeek.airPodsConnection != nil,
+           lockScreenManager.isLocked || (vm.notchState == .closed && vm.hideOnClosed) { return false }
         guard Defaults[.showOnAllDisplays] else { return true }
         guard let targetScreenName = coordinator.sneakPeek.targetScreenName else { return true }
         return currentScreenName == targetScreenName
@@ -421,6 +429,10 @@ struct ContentView: View {
             && vm.notchState == .closed
             && !isSneakPeekVisibleOnCurrentScreen
             && !isConnectivityHUDVisible
+    }
+
+    private var visibleAirPodsConnection: BluetoothAudioDevice? {
+        isSneakPeekVisibleOnCurrentScreen ? coordinator.sneakPeek.airPodsConnection : nil
     }
 
     private var isConnectivityHUDVisible: Bool {
@@ -637,11 +649,8 @@ struct ContentView: View {
         (vm.notchState == .open || isHovering) && Defaults[.enableShadow]
     }
 
-    /// The notch's opaque black surface (plus the anti-gap fill above it) with
-    /// the notch shadow. Laid out in the same frame as the clipped content.
     private var notchSilhouette: some View {
-        resolvedClipShape
-            .fill(.black)
+        NotchSurfaceMaterial(shape: resolvedClipShape, glass: vm.notchState == .open && useOpenNotchGlass)
             .padding(.top, isIslandMode ? 0 : notchTopScreenBleedAmount)
             .overlay(alignment: .top) {
                 if !isIslandMode {
@@ -665,8 +674,12 @@ struct ContentView: View {
             // Connectivity HUD metrics already describe the complete surface.
             // Applying the regular closed-notch inset here makes that surface
             // wider than both the root view and its NSWindow, clipping both sides.
-            .padding(.horizontal, isConnectivityHUDVisible ? 0 : notchHorizontalPadding)
+            .padding(.horizontal, isConnectivityHUDVisible || visibleAirPodsConnection != nil ? 0 : notchHorizontalPadding)
             .padding([.horizontal, .bottom], vm.notchState == .open ? 12 : 0)
+            // A player without a calendar or lyrics can hug its controls. Expand
+            // the painted and clickable surface itself when extra height is requested.
+            .frame(minHeight: vm.notchState == .open && !enableMinimalisticUI && openNotchHeight > openNotchHeightRange.lowerBound
+                   ? dynamicNotchSize.height : nil, alignment: .top)
             .clipShape(resolvedClipShape)
             // Keep the anti-gap fill outside the clipped notch. The window sits
             // this far above screen.maxY, so placing the spacer after clipShape
@@ -1204,6 +1217,9 @@ struct ContentView: View {
                           closedNotchSize: vm.closedNotchSize,
                           effectiveClosedNotchHeight: vm.effectiveClosedNotchHeight
                       )
+                  } else if let device = visibleAirPodsConnection {
+                      AirPodsConnectionHUD(device: device, cameraHeight: vm.effectiveClosedNotchHeight)
+                          .id(device.id)
                   } else if coordinator.firstLaunch {
                       Spacer()
                       HelloAnimation().frame(width: 200, height: 80).onAppear(perform: {
@@ -2791,7 +2807,6 @@ struct ContentView: View {
          vm.isStatsPopoverActive ||
          vm.isTimerPopoverActive ||
          vm.isPerAppVolumePopoverActive ||
-         vm.isCaffeinatePopoverActive ||
          vm.isMediaOutputPopoverActive ||
          vm.isReminderPopoverActive
     }

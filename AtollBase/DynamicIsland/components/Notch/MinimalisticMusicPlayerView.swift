@@ -905,6 +905,7 @@ private struct MinimalisticReminderDetailsView: View {
                 playbackRate: musicManager.playbackRate,
                 isPlaying: musicManager.isPlaying,
                 isLiveStream: musicManager.isLiveStream,
+                usesWavyTrack: true,
                 onValueChange: { newValue in
                     musicManager.seek(to: newValue)
                 },

@@ -70,7 +70,7 @@ public enum NotchState {
     case open
 }
 
-public enum NotchViews {
+public enum NotchViews: String {
     case home
     case shelf
     case timer
@@ -146,12 +146,15 @@ enum WindowHeightMode: String, Defaults.Serializable {
 }
 
 enum SliderColorEnum: String, CaseIterable, Defaults.Serializable {
+    case automatic = "Automatic"
     case white = "White"
     case albumArt = "Match album art"
     case accent = "Accent color"
     
     var localizedName: String {
         switch self {
+            case .automatic:
+                return String(localized: "Automatic")
             case .white:
                 return String(localized: "White")
             case .albumArt:

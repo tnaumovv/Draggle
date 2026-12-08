@@ -106,12 +106,15 @@ func homeContentRequiredNotchWidth() -> CGFloat {
     return max(sideLyricsRequiredNotchWidth(), widgetsWidth)
 }
 
+let openNotchHeightRange: ClosedRange<CGFloat> = 200...320
+
 var openNotchSize: CGSize {
     let storedWidth = Defaults[.openNotchWidth]
     let minWidth = currentRecommendedMinimumNotchWidth()
     let maxWidth = maxAllowedNotchWidth()
     let width = min(max(storedWidth, minWidth, homeContentRequiredNotchWidth()), maxWidth)
-    return .init(width: width, height: 200)
+    let height = min(max(Defaults[.openNotchHeight], openNotchHeightRange.lowerBound), openNotchHeightRange.upperBound)
+    return .init(width: width, height: height)
 }
 
 /// Maximum notch width based on the current screen's point width.
@@ -158,6 +161,10 @@ func enabledStandardTabCount() -> Int {
 
     // Stats tab
     if Defaults[.enableStatsFeature] {
+        count += 1
+    }
+
+    if Defaults[.enableLLMUsageFeature] {
         count += 1
     }
 

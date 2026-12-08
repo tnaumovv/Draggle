@@ -587,7 +587,8 @@ struct MusicControlsView: View {
                 elapsedTime: musicManager.elapsedTime,
                 playbackRate: musicManager.playbackRate,
                 isPlaying: musicManager.isPlaying,
-                isLiveStream: musicManager.isLiveStream
+                isLiveStream: musicManager.isLiveStream,
+                usesWavyTrack: true
             ) { newValue in
                 guard !musicManager.isLiveStream else { return }
                 MusicManager.shared.seek(to: newValue)
@@ -1079,6 +1080,7 @@ struct MusicSliderView: View {
     let playbackRate: Double
     let isPlaying: Bool
     let isLiveStream: Bool
+    var usesWavyTrack = false
     var onValueChange: (Double) -> Void
     var labelLayout: TimeLabelLayout = .stacked
     var trailingLabel: TrailingLabel = .duration
@@ -1214,8 +1216,14 @@ struct MusicSliderView: View {
                 onValueChange: onValueChange,
                 restingTrackHeight: restingTrackHeight,
                 draggingTrackHeight: draggingTrackHeight,
-                desaturatesWhenIdle: desaturatesWhenIdle
+                desaturatesWhenIdle: desaturatesWhenIdle,
+                usesWavyTrack: usesWavyTrack
             )
+        } else if usesWavyTrack {
+            Capsule()
+                .fill(.white.opacity(0.19))
+                .frame(height: 1.5)
+                .frame(maxHeight: .infinity)
         } else {
             // Non-interactive fallback matching CustomSlider's idle appearance:
             // gray track + colored fill at current estimated position. No seeking
@@ -1256,6 +1264,8 @@ struct MusicSliderView: View {
             return tintOverride
         }
         switch Defaults[.sliderColor] {
+        case .automatic:
+            return usesWavyTrack ? Color(red: 0.60, green: 0.86, blue: 0.95) : .white
         case .albumArt:
             return Color(nsColor: color).ensureMinimumBrightness(factor: 0.6)
         case .accent:
@@ -1350,7 +1360,9 @@ struct CustomSlider: View {
     var draggingTrackHeight: CGFloat = 14
     /// See `MusicSliderView.desaturatesWhenIdle`.
     var desaturatesWhenIdle: Bool = false
-    
+    var usesWavyTrack = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering: Bool = false
     @Default(.enableRealTimeWaveform) var enableRealTimeWaveform
     @Default(.enableWaveformScrubber) var enableWaveformScrubber
@@ -1372,10 +1384,11 @@ struct CustomSlider: View {
             let trackHeight = CGFloat(dragging ? draggingTrackHeight : restingTrackHeight)
             let rangeSpan = range.upperBound - range.lowerBound
 
-            let progress = rangeSpan == .zero ? 0 : (value - range.lowerBound) / rangeSpan
-            let filledTrackWidth = min(max(progress, 0), 1) * max(1, width)
-            
-            let showScrubber = isHovering && enableRealTimeWaveform && enableWaveformScrubber
+            let fraction = rangeSpan > 0 ? (value - range.lowerBound) / rangeSpan : 0
+            let progress = fraction.isFinite ? min(max(fraction, 0), 1) : 0
+            let filledTrackWidth = progress * width
+
+            let showScrubber = isHovering && enableRealTimeWaveform && enableWaveformScrubber && !(usesWavyTrack && reduceMotion)
 
             ZStack(alignment: .bottomLeading) {
                 // Background track
@@ -1389,6 +1402,14 @@ struct CustomSlider: View {
                     .frame(height: trackHeight * 3.5)
                     .offset(y: trackHeight * 0.2)
                     .transaction { $0.disablesAnimations = true }
+                } else if usesWavyTrack {
+                    WavyPlaybackTrack(
+                        progress: progress,
+                        playbackTime: reduceMotion ? 0 : value,
+                        tint: color,
+                        isDragging: dragging
+                    )
+                    .frame(height: max(restingTrackHeight, draggingTrackHeight))
                 } else {
                     Rectangle()
                         .fill(.gray.opacity(0.3))
@@ -1398,7 +1419,7 @@ struct CustomSlider: View {
                 }
 
                 // Filled track
-                if !showScrubber {
+                if !showScrubber && !usesWavyTrack {
                     Rectangle()
                         .fill(color)
                         .frame(width: filledTrackWidth, height: trackHeight)
@@ -1419,9 +1440,8 @@ struct CustomSlider: View {
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { gesture in
-                        withAnimation {
-                            dragging = true
-                        }
+                        guard width > 0 else { return }
+                        dragging = true
                         let newValue = range.lowerBound + Double(gesture.location.x / width) * rangeSpan
                         value = min(max(newValue, range.lowerBound), range.upperBound)
                     }
@@ -1437,12 +1457,61 @@ struct CustomSlider: View {
             .opacity(trackOpacity)
             .animation(.easeOut(duration: 0.2), value: trackSaturation)
             .animation(.easeOut(duration: 0.2), value: trackOpacity)
-            .animation(.bouncy.speed(1.4), value: dragging)
+            .animation(reduceMotion ? nil : .bouncy.speed(1.4), value: dragging)
             .onHover { hovering in
                 withAnimation(.easeInOut(duration: 0.2)) {
                     isHovering = hovering
                 }
             }
+        }
+    }
+}
+
+private struct WavyPlaybackTrack: View {
+    let progress: Double
+    let playbackTime: Double
+    let tint: Color
+    let isDragging: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let markerWidth: CGFloat = isDragging ? 3.5 : 3
+            let markerHeight = min(size.height, isDragging ? 13 : 10)
+            guard size.width >= markerWidth, markerHeight > 0 else { return }
+
+            let start = markerWidth / 2
+            let end = size.width - start
+            let playhead = start + (end - start) * progress
+            let midY = size.height / 2
+
+            var remaining = Path()
+            remaining.move(to: CGPoint(x: playhead, y: midY))
+            remaining.addLine(to: CGPoint(x: end, y: midY))
+            context.stroke(remaining, with: .color(.white.opacity(0.19)),
+                           style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+
+            let wavelength: CGFloat = 16
+            let amplitude: CGFloat = isDragging ? 3.2 : 2.4
+            // Using playback time keeps the wave still when paused and reuses the player's timeline.
+            let phase = playbackTime.isFinite ? playbackTime.truncatingRemainder(dividingBy: 2) * .pi : 0
+            func point(at x: CGFloat) -> CGPoint {
+                let taper = min(1, (x - start) / 4, (playhead - x) / 4)
+                let angle = (x - start) * 2 * .pi / wavelength - phase
+                return CGPoint(x: x, y: midY + sin(angle) * amplitude * taper)
+            }
+
+            var wave = Path()
+            wave.move(to: CGPoint(x: start, y: midY))
+            for x in stride(from: start + 1, to: playhead, by: 1) {
+                wave.addLine(to: point(at: x))
+            }
+            wave.addLine(to: CGPoint(x: playhead, y: midY))
+            context.stroke(wave, with: .color(tint),
+                           style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+
+            let marker = CGRect(x: playhead - start, y: midY - markerHeight / 2,
+                                width: markerWidth, height: markerHeight)
+            context.fill(Path(roundedRect: marker, cornerRadius: start), with: .color(.white))
         }
     }
 }
