@@ -19,7 +19,7 @@ fi
 if [[ -z "${DEVELOPER_DIR:-}" && -x /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild ]]; then
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
-version="${DRAGGLE_VERSION:-$(cat "$base/VERSION")}"
+version="${DRAGGLE_VERSION:-$(cd "$root" && python3 scripts/release-version.py)}"
 xcodebuild -version
 xcodebuild -project "$base/DynamicIsland.xcodeproj" -scheme DynamicIsland \
     -configuration Release -destination 'platform=macOS' -derivedDataPath "$out/DerivedData" \

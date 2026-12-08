@@ -28,7 +28,7 @@ final class LockScreenWeatherManager: ObservableObject {
     @Published private(set) var snapshot: LockScreenWeatherSnapshot?
 
     private let provider = LockScreenWeatherProvider()
-    private let locationProvider = LockScreenWeatherLocationProvider()
+    private lazy var locationProvider = LockScreenWeatherLocationProvider()
     private var lastFetchDate: Date?
     private var latestWeatherPayload: LockScreenWeatherSnapshot?
     private var cancellables = Set<AnyCancellable>()
@@ -37,13 +37,13 @@ final class LockScreenWeatherManager: ObservableObject {
         observeAccessoryChanges()
         Task { @MainActor [weak self] in
             guard let self else { return }
-            self.locationProvider.prepareAuthorization()
+            self.prepareLocationAccess()
             _ = await self.refresh(force: true)
         }
     }
 
     func prepareLocationAccess() {
-        guard !Self.usesCustomLocation else { return }
+        guard Defaults[.enableLockScreenWeatherWidget], !Self.usesCustomLocation else { return }
         locationProvider.prepareAuthorization()
     }
 

@@ -1257,20 +1257,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         permissionsMenuItem.identifier = NSUserInterfaceItemIdentifier("Atoll.Permissions.Menu")
         let permissionsSubmenu = NSMenu(title: permissionsMenuItem.title)
 
-        let requestFullDisk = NSMenuItem(
-            title: String(localized: "Request Full Disk Access"),
-            action: #selector(requestFullDiskAccess),
-            keyEquivalent: ""
-        )
-        requestFullDisk.target = self
-
-        let openFullDisk = NSMenuItem(
-            title: String(localized: "Open Full Disk Access Settings"),
-            action: #selector(openFullDiskAccessSettings),
-            keyEquivalent: ""
-        )
-        openFullDisk.target = self
-
         let openDevTools = NSMenuItem(
             title: String(localized: "Open Developer Tools Settings"),
             action: #selector(openDeveloperToolsSettingsFromMenu),
@@ -1278,9 +1264,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
         openDevTools.target = self
 
-        permissionsSubmenu.addItem(requestFullDisk)
-        permissionsSubmenu.addItem(openFullDisk)
-        permissionsSubmenu.addItem(NSMenuItem.separator())
         permissionsSubmenu.addItem(openDevTools)
         permissionsMenuItem.submenu = permissionsSubmenu
         mainMenu.insertItem(permissionsMenuItem, at: insertionIndex + 2)
@@ -1751,13 +1734,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.contentView = NSHostingView(rootView: OnboardingView(
-                onFinish: {
+                onFinish: { [weak self] in
+                    self?.coordinator.firstLaunch = false
                     window.orderOut(nil)
                     NSApp.setActivationPolicy(.accessory)
                     window.close()
                     NSApp.deactivate()
                 },
-                onOpenSettings: {
+                onOpenSettings: { [weak self] in
+                    self?.coordinator.firstLaunch = false
                     window.close()
                     SettingsWindowController.shared.showWindow()
                 }

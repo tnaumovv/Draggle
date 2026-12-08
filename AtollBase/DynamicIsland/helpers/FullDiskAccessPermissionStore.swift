@@ -122,7 +122,7 @@ final class FullDiskAccessPermissionStore: ObservableObject {
 #if os(macOS)
         let alert = NSAlert()
         alert.messageText = String(localized: "Full Disk Access Required")
-        alert.informativeText = String(localized: "Dynamic Island needs Full Disk Access to detect custom Focus indicators and power the Shelf. Click Continue to open Full Disk Access settings, then press the + button and select Dynamic Island (we'll reveal it in Finder for you).")
+        alert.informativeText = String(localized: "Full Disk Access is optional for custom Focus icons and labels. Continue to open System Settings for this feature.")
         alert.alertStyle = .informational
         alert.addButton(withTitle: String(localized: "Continue"))
         alert.addButton(withTitle: String(localized: "Cancel"))
