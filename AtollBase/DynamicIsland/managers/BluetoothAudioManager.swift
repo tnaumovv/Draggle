@@ -132,16 +132,22 @@ class BluetoothAudioManager: ObservableObject {
     private var monitoringEnabled = false
 
     private init() {
-        monitoringPreference = Publishers.CombineLatest4(
-            Defaults.publisher(.showAirPodsConnections).map(\.newValue),
-            Defaults.publisher(.showBluetoothDeviceConnections).map(\.newValue),
-            Defaults.publisher(.showAirPodsListeningModeChanges).map(\.newValue),
-            Defaults.publisher(.lockScreenBatteryShowsBluetooth).map(\.newValue)
-        )
-        .map { $0 || $1 || $2 || $3 }
+        // Start from the effective settings even when none have been written yet.
+        // A change to any one preference must also be sufficient to re-evaluate them.
+        monitoringPreference = Defaults.publisher(keys: [
+            Defaults.Keys.showAirPodsConnections, .showBluetoothDeviceConnections,
+            .showAirPodsListeningModeChanges, .lockScreenBatteryShowsBluetooth
+        ], options: [])
+        .map { Self.needsBluetoothMonitoring }
+        .prepend(Self.needsBluetoothMonitoring)
         .removeDuplicates()
         .receive(on: DispatchQueue.main)
         .sink { [weak self] enabled in self?.setMonitoring(enabled) }
+    }
+
+    private static var needsBluetoothMonitoring: Bool {
+        Defaults[.showAirPodsConnections] || Defaults[.showBluetoothDeviceConnections]
+            || Defaults[.showAirPodsListeningModeChanges] || Defaults[.lockScreenBatteryShowsBluetooth]
     }
 
     private func setMonitoring(_ enabled: Bool) {
