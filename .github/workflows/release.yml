@@ -1,0 +1,73 @@
+name: Draggle CI and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: draggle-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 55
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: Select release version
+        run: |
+          version=$(python3 scripts/release-version.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "DRAGGLE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Test calendar permissions and memory accounting
+        run: python3 -m unittest discover -s AtollBase/tests -p 'test_*.py' -v
+      - name: Prepare Metal toolchain
+        run: |
+          if ! xcrun metal -v; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcrun -k
+            xcrun metal -v
+          fi
+      - name: Compile Draggle and verify signature
+        run: scripts/build-app.sh
+      - name: Verify the app and package it
+        run: |
+          app=build/Draggle.app
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$DRAGGLE_VERSION"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.tnaumovv.draggle
+          test -s "$app/Contents/Resources/AppIcon.icns"
+          archive="Draggle-v${DRAGGLE_VERSION}-arm64.zip"
+          ditto -c -k --keepParent --norsrc "$app" "$archive"
+          shasum -a 256 "$archive" > "$archive.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Draggle-macOS
+          path: Draggle-v*.zip*
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Draggle-macOS
+      - name: Publish tested Apple Silicon build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.verify.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" Draggle-*.zip* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" Draggle-*.zip* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Draggle $TAG" --notes "macOS 14.6+ · Apple Silicon. Распакуйте ZIP и откройте Draggle.app. Сборка подписана локальной подписью ad hoc."
+          fi

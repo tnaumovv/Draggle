@@ -1,55 +1,54 @@
 #!/bin/bash
 set -euo pipefail
-
-project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-build_dir="$project_dir/build"
-app="$build_dir/Draggle.app"
-design="$project_dir/replica/design"
-sdk="$(xcrun --sdk macosx --show-sdk-path)"
-architecture="$(uname -m)"
-
-mkdir -p "$build_dir"
-stage="$(mktemp -d "${TMPDIR:-/tmp}/draggle-build.XXXXXXXX")"
-previous_app="$stage/Draggle.previous.app"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+base="$root/AtollBase"
+out="$root/build"
+mkdir -p "$out"
+stage="$(mktemp -d "${TMPDIR:-/tmp}/draggle-atoll.XXXXXXXX")"
+app="$stage/Draggle.app"
+dest="$out/Draggle.app"
 cleanup() {
-    if [[ -e "$previous_app" || -L "$previous_app" ]] &&
-       [[ ! -e "$app" && ! -L "$app" ]]; then
-        if ! mv -h "$previous_app" "$app"; then
-            printf 'Не удалось восстановить предыдущую сборку из %s\n' "$previous_app" >&2
-            return 1
-        fi
-    fi
+    if [[ -d "$stage/previous.app" && ! -e "$dest" ]]; then mv "$stage/previous.app" "$dest"; fi
     rm -rf "$stage"
 }
 trap cleanup EXIT
-
-staged_app="$stage/Draggle.app"
-contents="$staged_app/Contents"
-mkdir -p "$contents/MacOS" "$contents/Resources"
-cp "$project_dir/Resources/Info.plist" "$contents/Info.plist"
-cp "$design/tokens.json" "$design/native/Lucide-LICENSE.txt" "$contents/Resources/"
-
-"$project_dir/scripts/swiftc.sh" \
-    -swift-version 6 -parse-as-library -O \
-    -module-name Draggle \
-    -sdk "$sdk" -target "$architecture-apple-macosx15.0" \
-    "$project_dir"/Sources/Draggle/*.swift \
-    "$design/native/DraggleTokens.swift" \
-    "$design/native/DraggleGlyph.swift" \
-    "$design/native/DragglePrimitives.swift" \
-    -o "$contents/MacOS/Draggle"
-
-plutil -lint "$contents/Info.plist" "$project_dir/Resources/Draggle.entitlements"
-xattr -cr "$staged_app"
-codesign --force --sign - --options runtime --timestamp=none \
-    --entitlements "$project_dir/Resources/Draggle.entitlements" "$staged_app"
-codesign --verify --strict --verbose=2 "$staged_app"
-
-# Install only a complete, verified bundle. Serialize concurrent rebuilds.
-exec 9>"$build_dir/.draggle-publish.lock"
-lockf 9
-if [[ -e "$app" || -L "$app" ]]; then
-    mv -h "$app" "$previous_app"
+if [[ "${1:-source}" != source || "$#" -gt 1 ]]; then
+    echo "Usage: build-app.sh [source]" >&2
+    exit 2
 fi
-mv -h "$staged_app" "$app"
-printf '%s\n' "$app"
+if [[ -z "${DEVELOPER_DIR:-}" && -x /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild ]]; then
+    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+version="${DRAGGLE_VERSION:-$(cat "$base/VERSION")}"
+xcodebuild -version
+xcodebuild -project "$base/DynamicIsland.xcodeproj" -scheme DynamicIsland \
+    -configuration Release -destination 'platform=macOS' -derivedDataPath "$out/DerivedData" \
+    -clonedSourcePackagesDirPath "$out/SourcePackages" -skipPackageUpdates \
+    -onlyUsePackageVersionsFromResolvedFile -jobs 4 MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-5}" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+ditto --noextattr "$out/DerivedData/Build/Products/Release/Draggle.app" "$app"
+plist="$app/Contents/Info.plist"
+python3 - "$plist" <<'PY'
+import plistlib, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+info = plistlib.loads(path.read_bytes())
+info.update(CFBundleIdentifier="com.tnaumovv.draggle", CFBundleExecutable="Draggle",
+            CFBundleName="Draggle", CFBundleDisplayName="Draggle", SUEnableAutomaticChecks=False,
+            SUAutomaticallyUpdate=False)
+for key, value in info.items():
+    if key.endswith("UsageDescription"):
+        info[key] = value.replace("Atoll ", "Draggle ")
+path.write_bytes(plistlib.dumps(info))
+PY
+mkdir -p "$app/Contents/Resources/AtollNotices"
+cp "$base"/{LICENSE,NOTICE,COPYRIGHT_ASSETS,TRADEMARKS,ORIGIN.md} "$app/Contents/Resources/AtollNotices/"
+sed 's/$(PRODUCT_BUNDLE_IDENTIFIER)/com.tnaumovv.draggle/g' "$base/DynamicIsland/DynamicIsland.entitlements" > "$stage/entitlements.plist"
+xattr -cr "$app"
+codesign --force --deep --sign - "$app"
+codesign --force --sign - --options runtime --entitlements "$stage/entitlements.plist" "$app"
+codesign --verify --deep --strict "$app"
+exec 9>"$out/.draggle-publish.lock"
+lockf 9
+if [[ -d "$dest" ]]; then mv "$dest" "$stage/previous.app"; fi
+mv "$app" "$dest"
+echo "$dest"

@@ -93,45 +93,45 @@
 }
 
 [data-draggle-theme="dark"] {
-  --dg-color-bg: #141D27;
-  --dg-color-surface: #1C2734;
-  --dg-color-surface-subtle: #28384A;
-  --dg-color-surface-hover: #2C3E51;
-  --dg-color-surface-pressed: #364D62;
-  --dg-color-border: #3A4C60;
-  --dg-color-border-input: #95A9BE;
-  --dg-color-text: #F2F7FC;
-  --dg-color-text-muted: #BDCDDC;
-  --dg-color-accent: #B9D2EB;
-  --dg-color-accent-hover: #D2E5F6;
-  --dg-color-accent-pressed: #A7C1DB;
-  --dg-color-on-accent: #172A3C;
+  --dg-color-bg: #101010;
+  --dg-color-surface: #000000;
+  --dg-color-surface-subtle: #1D1D1D;
+  --dg-color-surface-hover: #272727;
+  --dg-color-surface-pressed: #333333;
+  --dg-color-border: #202020;
+  --dg-color-border-input: #969696;
+  --dg-color-text: #F5F5F5;
+  --dg-color-text-muted: #B8B8B8;
+  --dg-color-accent: #E4E4E4;
+  --dg-color-accent-hover: #F2F2F2;
+  --dg-color-accent-pressed: #CCCCCC;
+  --dg-color-on-accent: #151515;
   --dg-color-success: #A8DFC6;
   --dg-color-success-bg: #223E37;
   --dg-color-danger: #FFADB2;
   --dg-color-warning: #EDD2A1;
-  --dg-color-focus: #A5D0FA;
+  --dg-color-focus: #D4D4D4;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-draggle-theme]) {
-    --dg-color-bg: #141D27;
-    --dg-color-surface: #1C2734;
-    --dg-color-surface-subtle: #28384A;
-    --dg-color-surface-hover: #2C3E51;
-    --dg-color-surface-pressed: #364D62;
-    --dg-color-border: #3A4C60;
-    --dg-color-border-input: #95A9BE;
-    --dg-color-text: #F2F7FC;
-    --dg-color-text-muted: #BDCDDC;
-    --dg-color-accent: #B9D2EB;
-    --dg-color-accent-hover: #D2E5F6;
-    --dg-color-accent-pressed: #A7C1DB;
-    --dg-color-on-accent: #172A3C;
+    --dg-color-bg: #101010;
+    --dg-color-surface: #000000;
+    --dg-color-surface-subtle: #1D1D1D;
+    --dg-color-surface-hover: #272727;
+    --dg-color-surface-pressed: #333333;
+    --dg-color-border: #202020;
+    --dg-color-border-input: #969696;
+    --dg-color-text: #F5F5F5;
+    --dg-color-text-muted: #B8B8B8;
+    --dg-color-accent: #E4E4E4;
+    --dg-color-accent-hover: #F2F2F2;
+    --dg-color-accent-pressed: #CCCCCC;
+    --dg-color-on-accent: #151515;
     --dg-color-success: #A8DFC6;
     --dg-color-success-bg: #223E37;
     --dg-color-danger: #FFADB2;
     --dg-color-warning: #EDD2A1;
-    --dg-color-focus: #A5D0FA;
+    --dg-color-focus: #D4D4D4;
   }
 }

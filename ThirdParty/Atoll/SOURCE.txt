@@ -1,0 +1,3 @@
+NotchShape.swift — Atoll / boring.notch, GPL-3.0-or-later.
+https://github.com/Ebullioscopic/Atoll/blob/a26262247280ab090469e978b5b3f9f3a4635a26/DynamicIsland/components/Notch/NotchShape.swift
+Draggle adaptation, 2026-12-07: omitted the Xcode preview for command-line builds.

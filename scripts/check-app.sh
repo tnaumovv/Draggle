@@ -12,6 +12,7 @@ scripts/swiftc.sh -warnings-as-errors -swift-version 6 -parse-as-library \
     -sdk "$(xcrun --show-sdk-path)" -target "$(uname -m)-apple-macosx15.0" \
     Tests/OverlayChecks.swift Sources/Draggle/{OverlayState,PanelController,PowerSourceMonitor}.swift \
     Sources/Draggle/{AppleMusicClient,PlaybackController}.swift \
+    "$project_dir/ThirdParty/Atoll/NotchShape.swift" \
     "$design"/native/{DraggleGlyph,DragglePrimitives,DraggleTokens}.swift \
     -o "$check_dir/overlay-checks"
 "$check_dir/overlay-checks" "$design/tokens.json" "$output"

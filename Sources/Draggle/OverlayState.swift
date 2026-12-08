@@ -22,10 +22,8 @@ enum MediaState: Equatable {
 
 enum OverlayPresentation: Equatable {
     case hidden
-    case compact(DraggleTrack)
     case player(DraggleTrack, pending: Bool, power: Bool)
     case recovery(DraggleRecovery, power: Bool)
-    case power
 }
 
 struct OverlayState {
@@ -37,7 +35,7 @@ struct OverlayState {
     private(set) var showsPower = true
     private var nextNoticeID: UInt64 = 0
     private var source: PowerSource?
-    private var suspended = false
+    private(set) var suspended = false
 
     var presentation: OverlayPresentation {
         guard !suspended else { return .hidden }
@@ -47,8 +45,6 @@ struct OverlayState {
             }
             return .recovery(media.recovery, power: notice != nil)
         }
-        if notice != nil { return .power }
-        if let track = media.track { return .compact(track) }
         return .hidden
     }
 
@@ -74,6 +70,7 @@ struct OverlayState {
 
     mutating func suspend() {
         suspended = true
+        expanded = false
         source = nil
         notice = nil
     }

@@ -20,7 +20,6 @@ private final class DraggleAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
     private let musicID = "com.apple.Music"
     private let mediaKey = "mediaEnabled"
     private let powerKey = "showPowerConnection"
-    private let launchKey = "hasLaunched"
     private let playback = PlaybackController()
     private var overlay = OverlayState()
     private var panel: PanelController?
@@ -49,23 +48,15 @@ private final class DraggleAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         }
         defaults.register(defaults: [mediaKey: false, powerKey: true])
         overlay.setPowerNotices(defaults.bool(forKey: powerKey))
-        panel = PanelController()
+        panel = PanelController { [weak self] in self?.togglePanel() }
         setupMenu()
         observeSystem()
         playback.onUpdate = { [weak self] in self?.render() }
         updateMusicProcess()
         playback.setEnabled(defaults.bool(forKey: mediaKey))
         power.start()
-        if !defaults.bool(forKey: launchKey) {
-            defaults.set(true, forKey: launchKey)
-            setExpanded(true)
-        }
+        render()
         logger.notice("Draggle started")
-    }
-
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        setExpanded(true)
-        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -97,7 +88,9 @@ private final class DraggleAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        add(overlay.expanded ? "Свернуть плеер" : "Открыть плеер", #selector(togglePanel), to: menu)
+        if panel?.hasNotch != true {
+            add(overlay.expanded ? "Свернуть плеер" : "Открыть плеер", #selector(togglePanel), to: menu)
+        }
         if let track = playback.state.track {
             menu.addItem(.separator())
             let title = track.displayTitle
@@ -219,11 +212,10 @@ private final class DraggleAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
         panel?.present(OverlayContent(
             tokens: tokens,
             presentation: overlay.presentation,
-            open: { [weak self] in self?.setExpanded(true) },
             close: { [weak self] in self?.setExpanded(false) },
             recover: { [weak self] in self?.recoverMusic() },
             perform: { [weak self] in self?.playback.perform($0) }
-        ))
+        ), active: !overlay.suspended)
     }
 
     @objc private func togglePanel() { setExpanded(!overlay.expanded) }
@@ -241,7 +233,6 @@ private final class DraggleAppDelegate: NSObject, NSApplicationDelegate, NSMenuD
     @objc private func connectMusic() {
         defaults.set(true, forKey: mediaKey)
         playback.setEnabled(true, prompt: true)
-        setExpanded(true)
     }
 
     @objc private func disconnectMusic() {

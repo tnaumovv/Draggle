@@ -9,7 +9,7 @@ struct OverlayChecks {
         var state = OverlayState()
         check(state.presentation == .hidden, "idle panel is hidden")
         state.media = .track(track)
-        check(state.presentation == .compact(track), "track appears without opening a window")
+        check(state.presentation == .hidden, "a new track cannot reveal the closed panel")
         state.expanded = true
         check(state.presentation == .player(track, pending: false, power: false), "compact panel expands")
 
@@ -22,9 +22,9 @@ struct OverlayChecks {
         state.receivePower(.external)
         check(state.notice == first, "duplicate IOKit events do not restart the notice")
         state.expanded = false
-        check(state.presentation == .power, "closed player yields to a live notice")
+        check(state.presentation == .hidden, "power cannot reveal the closed panel")
         state.expireNotice(first)
-        check(state.presentation == .compact(track), "expired notice restores the track")
+        check(state.presentation == .hidden, "expired notice leaves the player closed")
 
         state.receivePower(.battery)
         state.receivePower(nil)
@@ -52,6 +52,11 @@ struct OverlayChecks {
 
         let screen = CGRect(x: -1_440, y: 0, width: 1_440, height: 900)
         let visible = CGRect(x: -1_440, y: 50, width: 1_440, height: 826)
+        check(PanelGeometry.notchBounds(screen: screen, topInset: 0, left: nil, right: nil) == nil, "no notch leaves the menu fallback")
+        let notch = PanelGeometry.notchBounds(screen: screen, topInset: 38,
+            left: CGRect(x: -1_440, y: 862, width: 620, height: 38),
+            right: CGRect(x: -620, y: 862, width: 620, height: 38))
+        check(notch == CGRect(x: -820, y: 862, width: 200, height: 38), "hit area follows the actual cutout")
         let centered = try require(
             PanelGeometry.frame(size: CGSize(width: 336, height: 171), centerX: screen.midX,
                                 top: visible.maxY, visible: visible),
@@ -113,14 +118,26 @@ struct OverlayChecks {
     @MainActor
     private static func verifyPanels(tokens: DraggleTokens, track: DraggleTrack, output: URL) throws {
         let app = NSApplication.shared
-        let panel = PanelController()
-        let compact = content(.compact(track), tokens: tokens)
+        var toggleCount = 0
+        let panel = PanelController { toggleCount += 1 }
         let expanded = content(.player(track, pending: false, power: false), tokens: tokens)
         let inline = content(.player(track, pending: false, power: true), tokens: tokens)
-        panel.present(compact)
+        panel.present(content(.hidden, tokens: tokens))
+        if let trigger = app.windows.first(where: { $0.title == "Draggle · Вырез" && $0.isVisible }) {
+            let button = try require(trigger.contentView as? NSButton, "cutout uses a native button")
+            button.performClick(nil)
+            check(toggleCount == 1 && !trigger.canBecomeKey, "cutout activates without taking key focus")
+            panel.present(content(.hidden, tokens: tokens), active: false)
+            check(!trigger.isVisible, "the cutout stops receiving input during sleep")
+        }
+        panel.present(expanded)
         let window = try require(app.windows.first { $0.title == "Draggle" }, "Draggle NSPanel exists")
         if !NSScreen.screens.isEmpty {
             check(window.isVisible && !window.canBecomeKey, "compiled panel opens as a non-key window")
+            if panel.hasNotch, let trigger = app.windows.first(where: { $0.title == "Draggle · Вырез" }) {
+                check(window.frame.maxY == trigger.frame.maxY, "expanded silhouette touches the display edge")
+                check(trigger.level.rawValue > window.level.rawValue, "cutout remains clickable over the player")
+            }
             let top = window.frame.maxY
             panel.present(expanded)
             let original = window.frame
@@ -138,9 +155,8 @@ struct OverlayChecks {
 
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         for (name, view, width) in [
-            ("S01", compact, tokens.layout.compactWidth),
-            ("S02", inline, tokens.layout.expandedWidth),
-            ("S03", content(.power, tokens: tokens), tokens.layout.compactWidth),
+            ("S02", expanded, tokens.layout.expandedWidth),
+            ("S03", content(.player(track, pending: false, power: true), tokens: tokens), tokens.layout.expandedWidth),
             ("S02-permission", content(.recovery(.permission, power: false), tokens: tokens), tokens.layout.expandedWidth),
         ] {
             let image = ImageRenderer(content: view.frame(width: width).padding(tokens.layout.screenGap)
@@ -151,12 +167,12 @@ struct OverlayChecks {
                                    "encodes \(name)")
             try data.write(to: output.appendingPathComponent("\(name).png"), options: .atomic)
         }
-        print("Native window, IOKit initial reading and four screen captures passed.")
+        print("Native window, IOKit initial reading and three screen captures passed.")
     }
 
     @MainActor
     private static func content(_ presentation: OverlayPresentation, tokens: DraggleTokens) -> OverlayContent {
-        OverlayContent(tokens: tokens, presentation: presentation, open: {}, close: {}, recover: {}, perform: { _ in })
+        OverlayContent(tokens: tokens, presentation: presentation, close: {}, recover: {}, perform: { _ in })
     }
 
     private static func check(_ condition: @autoclosure () -> Bool, _ scenario: String) {

@@ -89,7 +89,7 @@ struct DragglePlayer: View {
         }
         .padding(style.space(.lg))
         .frame(maxWidth: style.tokens.layout.expandedWidth)
-        .draggleSurface(style, expanded: true)
+
     }
 
     private func transport(_ command: DraggleCommand, label: String, glyph: DraggleGlyph,
@@ -191,7 +191,7 @@ struct DraggleRecoveryPanel: View {
         }
         .padding(style.space(.lg))
         .frame(maxWidth: style.tokens.layout.expandedWidth, alignment: .leading)
-        .draggleSurface(style, expanded: true)
+
     }
 }
 
