@@ -225,7 +225,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                   targetBundleIDs.contains(bundleID) else { return }
             
             // A target music app was launched, restart capture to include it
-            if Defaults[.enableRealTimeWaveform] {
+            if AudioTap.captureRequested {
                 print("🎵 [AudioTap] Music app launched: \(bundleID), restarting capture...")
                 // Give the app a moment to fully launch
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
@@ -245,7 +245,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                   targetBundleIDs.contains(bundleID) else { return }
             
             // A target music app was terminated, restart capture to update the list
-            if Defaults[.enableRealTimeWaveform] {
+            if AudioTap.captureRequested {
                 print("🎵 [AudioTap] Music app terminated: \(bundleID), restarting capture...")
                 AudioTap.shared.restartCapture()
             }
@@ -260,7 +260,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { _ in
-            if Defaults[.enableRealTimeWaveform] {
+            if AudioTap.captureRequested {
                 print("🔀 [AudioTap] Audio route changed, restarting capture...")
                 AudioTap.shared.restartCapture()
             }
@@ -824,17 +824,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             networkConnectivityManager.startMonitoring()
         }
         
-        // Setup Real-time Audio Waveform capture if enabled
-        if Defaults[.enableRealTimeWaveform] {
-            AudioTap.shared.startCapture()
-            setupAudioTapMusicObservers()
-        }
-        
-        // Observe enableRealTimeWaveform changes
-        Defaults.publisher(.enableRealTimeWaveform, options: [])
+        ArtworkPlayer.shared.restoreLights()
+        Defaults.publisher(.enableRealTimeWaveform)
+            .combineLatest(Defaults.publisher(.beatSideLights))
+            .map { $0.newValue || $1.newValue }
+            .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] change in
-                if change.newValue {
+            .sink { [weak self] requested in
+                if requested {
                     AudioTap.shared.startCapture()
                     self?.setupAudioTapMusicObservers()
                 } else {

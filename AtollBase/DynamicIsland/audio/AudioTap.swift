@@ -158,6 +158,10 @@ class AudioTap: NSObject {
         }
     }
 
+    static var captureRequested: Bool {
+        Defaults[.enableRealTimeWaveform] || Defaults[.beatSideLights]
+    }
+
     func getSmoothedMagnitudes() -> [Float] {
         return displayMagnitudes
     }
@@ -201,7 +205,7 @@ class AudioTap: NSObject {
         var address = Self.processObjectListAddress
         let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             guard let self, self.processListListener != nil,
-                  Defaults[.enableRealTimeWaveform] else { return }
+                  AudioTap.captureRequested else { return }
             let targets = Set(self.resolveTargetProcessObjects(verbose: false))
             guard targets != self.attemptedProcessObjects else { return }
             print("🔄 [AudioTap] Target audio processes changed, rebuilding tap")
@@ -510,7 +514,7 @@ class AudioTap: NSObject {
                 // Re-read the setting instead of trusting the state at scheduling time: the
                 // waveform can be switched off during the debounce window, and a stale
                 // restart must not bring capture back up behind the user's back.
-                guard Defaults[.enableRealTimeWaveform] else {
+                guard AudioTap.captureRequested else {
                     print("⏹️ [AudioTap] Waveform disabled during restart, staying stopped")
                     return
                 }

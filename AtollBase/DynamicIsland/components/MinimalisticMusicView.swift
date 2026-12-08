@@ -33,6 +33,8 @@ struct MinimalisticMusicView: View {
             HStack(spacing: 0) {
                 // Left: Album Art
                 albumArtView
+                    .contentShape(Rectangle())
+                    .onTapGesture { ArtworkPlayer.shared.show() }
 
                 // Middle: Song Title, Artist and Lyrics (lyrics shown under artist when enabled)
                 Rectangle()

@@ -1392,7 +1392,7 @@ struct MinimalisticAlbumArtView: View {
     
     private var albumArtButton: some View {
         Button {
-            musicManager.openMusicApp()
+            ArtworkPlayer.shared.show()
         } label: {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)
@@ -1407,6 +1407,7 @@ struct MinimalisticAlbumArtView: View {
                     .albumArtFlip(angle: musicManager.flipAngle)
                     .parallax3D()
         }
+        .accessibilityLabel("Открыть окно плеера")
         .buttonStyle(PlainButtonStyle())
         .opacity(musicManager.isPlaying ? 1 : 0.4)
         .scaleEffect(musicManager.isPlaying ? 1 : 0.85)

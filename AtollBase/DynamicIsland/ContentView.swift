@@ -211,6 +211,7 @@ struct ContentView: View {
     @State private var fullscreenPointerMonitor: Any?
     @State private var retainedHoverExitWatchdogTask: Task<Void, Never>?
     @State private var retainedHoverExitWatchdogGeneration: Int = 0
+    @State private var isHoveringClosedArtwork = false
     @State private var isHoveringClosedMusicWaveformControl: Bool = false
 
     @State private var gestureProgress: CGFloat = .zero
@@ -1627,6 +1628,10 @@ struct ContentView: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .frame(width: artworkSize, height: artworkSize, alignment: .bottomTrailing)
+            .contentShape(Rectangle())
+            .onHover { isHoveringClosedArtwork = $0 }
+            .onDisappear { isHoveringClosedArtwork = false }
+            .onTapGesture { ArtworkPlayer.shared.show() }
         }
         .frame(width: wingWidth, height: height, alignment: .center)
     }
@@ -2459,6 +2464,10 @@ struct ContentView: View {
                 guard !self.recordingOpenGestureLocked else { return }
                 guard !self.coordinator.isHoverOpenSuppressed else { return }
                 guard self.isHovering else { return }
+                if self.isHoveringClosedArtwork {
+                    ArtworkPlayer.shared.show()
+                    return
+                }
                 guard !self.handleClosedMusicWaveformTapIfNeeded() else { return }
                 if Defaults[.enableHaptics] {
                     self.triggerHapticIfAllowed()

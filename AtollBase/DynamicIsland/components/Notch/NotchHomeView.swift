@@ -385,7 +385,7 @@ struct AlbumArtView: View {
     private var albumArtButton: some View {
         ZStack {
             Button {
-                musicManager.openMusicApp()
+                ArtworkPlayer.shared.show()
             } label: {
                 ZStack(alignment:.bottomTrailing) {
                     albumArtImage
@@ -396,10 +396,11 @@ struct AlbumArtView: View {
                 .padding(.bottom, -5)
 
             }
+            .accessibilityLabel("Открыть окно плеера")
             .buttonStyle(PlainButtonStyle())
             .scaleEffect(musicManager.isPlaying ? 1 : 0.85)
             
-            albumArtDarkOverlay
+            albumArtDarkOverlay.allowsHitTesting(false)
         }
     }
 
