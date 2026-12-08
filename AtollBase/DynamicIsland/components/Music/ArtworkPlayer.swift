@@ -11,15 +11,17 @@ final class ArtworkPlayer: NSObject {
     private var subscriptions = Set<AnyCancellable>()
 
     func restoreLights() {
-        Defaults.publisher(.beatSideLights)
-            .combineLatest(Defaults.publisher(.movingEdgeLight))
-            .map { $0.newValue || $1.newValue }
-            .removeDuplicates()
+        refreshPanels()
+        Defaults.publisher(keys: [Defaults.Keys.beatSideLights, Defaults.Keys.movingEdgeLight], options: [])
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshPanels() }
+            .sink { [weak self] _ in self?.updateLightingVisibility() }
             .store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.refreshPanels() }
+            .store(in: &subscriptions)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateLightingVisibility() }
             .store(in: &subscriptions)
     }
 
@@ -40,12 +42,25 @@ final class ArtworkPlayer: NSObject {
         }
         NSApp.activate(ignoringOtherApps: true)
         player?.makeKeyAndOrderFront(nil)
+        updateLightingVisibility()
     }
 
     private func refreshPanels() {
         panels.forEach { $0.orderOut(nil) }
         panels.removeAll()
-        guard Defaults[.beatSideLights] || Defaults[.movingEdgeLight] else { return }
+        updateLightingVisibility()
+    }
+
+    func updateLightingVisibility() {
+        guard Defaults[.beatSideLights] || Defaults[.movingEdgeLight] else {
+            panels.forEach { $0.orderOut(nil) }
+            panels.removeAll()
+            return
+        }
+        guard panels.isEmpty else {
+            panels.forEach { $0.orderFrontRegardless() }
+            return
+        }
         for screen in NSScreen.screens {
             let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
@@ -54,9 +69,12 @@ final class ArtworkPlayer: NSObject {
             panel.backgroundColor = .clear
             panel.hasShadow = false
             panel.ignoresMouseEvents = true
-            panel.level = .statusBar + 1
+            panel.level = .screenSaver
+            panel.animationBehavior = .none
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-            panel.contentView = NSHostingView(rootView: DisplayLighting())
+            let content = NSHostingView(rootView: DisplayLighting())
+            content.sizingOptions = []
+            panel.contentView = content
             panel.setFrame(screen.frame, display: true)
             panel.orderFrontRegardless()
             panels.append(panel)
@@ -116,6 +134,8 @@ private struct LightingSettings: View {
             Slider(value: $thickness, in: 1...24) { Text("Ширина") }
         }
         .toggleStyle(.switch)
+        .onChange(of: sides) { _, _ in ArtworkPlayer.shared.updateLightingVisibility() }
+        .onChange(of: edge) { _, _ in ArtworkPlayer.shared.updateLightingVisibility() }
         .padding(20).frame(width: 330)
     }
 }
@@ -129,9 +149,9 @@ private struct DisplayLighting: View {
     @State private var tint = Color.white
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !edge && !music.isPlaying)) { frame in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !edge && !sides)) { frame in
             ZStack {
-                if sides && music.isPlaying {
+                if sides {
                     let bass = Double(AudioTap.shared.getSmoothedMagnitudes().prefix(2).max() ?? 0)
                     HStack(spacing: 0) {
                         LinearGradient(colors: [tint, .clear], startPoint: .leading, endPoint: .trailing)
@@ -153,6 +173,7 @@ private struct DisplayLighting: View {
             }
             .opacity(intensity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .onReceive(music.$albumArt) { tint = Color(nsColor: $0.quickAverageColor()) }
     }
